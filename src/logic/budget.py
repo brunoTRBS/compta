@@ -2,6 +2,8 @@
 
 import polars as pl
 
+from src.logic.reimbursements import reimbursed_amount
+
 
 def breakdown_by_category(
     df: pl.DataFrame,
@@ -102,14 +104,17 @@ def compute_budget_summary(
     """Calcule un résumé budgétaire pour une période.
 
     Returns:
-        dict : income, expenses, savings, savings_rate, top_category (str | None).
+        dict : income, expenses (après remboursements), reimbursed, savings, savings_rate,
+        top_category (str | None).
     """
     period_df = df.filter(pl.col("date").dt.year() == year)
     if month is not None:
         period_df = period_df.filter(pl.col("date").dt.month() == month)
 
-    income = float(period_df.filter(pl.col("amount") > 0)["amount"].sum() or 0.0)
-    expenses = abs(float(period_df.filter(pl.col("amount") < 0)["amount"].sum() or 0.0))
+    # Un remboursement reçu réduit les dépenses : il ne compte pas comme un revenu
+    reimbursed = reimbursed_amount(period_df)
+    income = float(period_df.filter(pl.col("amount") > 0)["amount"].sum() or 0.0) - reimbursed
+    expenses = abs(float(period_df.filter(pl.col("amount") < 0)["amount"].sum() or 0.0)) - reimbursed
 
     breakdown = breakdown_by_category(period_df)
     top_category: str | None = breakdown["category"][0] if not breakdown.is_empty() else None
@@ -117,6 +122,7 @@ def compute_budget_summary(
     return {
         "income": income,
         "expenses": expenses,
+        "reimbursed": reimbursed,
         "savings": income - expenses,
         "savings_rate": compute_savings_rate(income, expenses),
         "top_category": top_category,

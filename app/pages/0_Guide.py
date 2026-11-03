@@ -295,10 +295,11 @@ with tab_pages:
             "une liste de toutes les opérations, tous budgets confondus",
             "des filtres : période, budgets, comptes, recherche (sans accents), sens, catégories, montant, à vérifier, hors du mois, virements",
             "trois chiffres : nombre, rentrées, dépenses du résultat",
+            "en haut : le tableau **Coût des projets** (dépensé − remboursé = coût net) quand tu as posé des projets",
         ],
         [
             "corrige **libellé, budget, catégorie, ne pas compter dans le mois** dans le tableau, puis **Enregistrer**",
-            "coche des lignes (« Sél. ») puis applique un budget / une catégorie à toutes",
+            "coche des lignes (« Sél. ») puis applique un budget / une catégorie / un **projet** à toutes",
             "exporte la recherche en CSV ; supprime avec confirmation",
         ],
         "Tu cherches « leclerc » sur « Tout » : 14 lignes. Tu les coches, Budget → Notre foyer, **Appliquer** : elles quittent ton budget perso.",
@@ -363,6 +364,17 @@ with tab_scenarios:
             "Coche **Pareil la prochaine fois** (dans *Plus de détails*, vérifie le mot reconnu : « URSSAF »), puis **Enregistrer**.",
         ],
         "La ligne reste dans le solde du compte (le contrôle des comptes reste ✅) mais n'entre dans aucun budget. Tu n'as pas besoin de la supprimer, et elle ne revient pas au prochain relevé : les prochains paiements URSSAF seront ignorés tout seuls.",
+    )
+    _scenario(
+        "🏖️ Des vacances entre amis (avances et remboursements)",
+        "Vous partez avec des amis. Tu avances de l'argent pour tout le monde (carte du commun, Bourso, compte pro), puis ils te remboursent par virement ou en liquide.",
+        [
+            "**Les dépenses** : le budget suit l'argent. Carte du commun → **🏠 Notre foyer**. Bourso ou compte pro → **👤 Moi**. Catégorie *Voyages*, *Restaurants & bars*…",
+            "**Les remboursements** : un virement d'ami sur Bourso → **Ça compte pour : 👤 Moi** (ou 🏠 Notre foyer si c'était une dépense du commun), catégorie **Remboursement**.",
+            "**Le liquide** : **👤 Mon budget → Transactions → ➕ Ajouter**, en revenu, catégorie **Remboursement**. Quand tu t'en sers, saisis la dépense du même montant.",
+            "**Le projet** : page **🔎 Transactions**, période du séjour, coche les lignes, **Projet → Nouveau projet… « Vacances août »**, **Appliquer**.",
+        ],
+        "Tes dépenses du mois baissent du montant remboursé et tes revenus ne bougent pas. Le tableau **Coût des projets** (en haut de Transactions) donne le coût net du séjour : par exemple 1 100 € dépensés − 450 € remboursés = 650 €.",
     )
     _scenario(
         "🧔 Les achats de Bruno avec sa carte (1295)",
@@ -521,6 +533,8 @@ with tab_lexicon:
 |---|---|
 | **Payé avec** | Le compte d'où vient la ligne (le relevé où elle apparaît). Tu ne le changes pas. |
 | **Ça compte pour** | Le budget où la ligne compte : Notre foyer, Moi, Phi Rising ou Booth in Lyon. Une ligne n'en a qu'un. |
+| **Remboursement** | Une rentrée qui rend une avance (vacances, resto entre amis). Elle réduit tes dépenses au lieu de compter comme un revenu. |
+| **Projet** | Une étiquette libre (« Vacances août ») posée sur des lignes de plusieurs comptes pour voir ce que le projet a coûté : dépensé − remboursé = coût net. |
 | **Ne pas compter** ⛔ | Une ligne déjà comptée ailleurs (l'URSSAF payée, par exemple). Elle reste dans le solde du compte mais sort des budgets. |
 | **Virement entre mes comptes** 🔁 | De l'argent déplacé entre deux de tes comptes : ni dépense ni revenu. **De** = d'où il part, **Vers** = où il arrive. |
 | **Catégorie** | Le type de dépense ou de revenu (Courses, Loyer, Salaire…). Chaque budget a sa liste, en grande partie commune. |
@@ -575,6 +589,12 @@ with tab_help:
             "en double d'un relevé. La page **🔎 Transactions** permet de tout passer en revue.",
         ),
         (
+            "La dépense « Participation foyer » n'apparaît pas dans Mon budget",
+            "Elle est créée quand tu enregistres la rentrée du foyer classée « Participation Charlotte » (le libellé de la banque "
+            "doit contenir ton nom). Si elle manque : **📥 À classer → 🛠️ Outils → Recréer les participations manquantes**. "
+            "Si tu l'avais déjà saisie à la main (même montant, à 10 jours près), elle est rattachée au lieu d'être recréée.",
+        ),
+        (
             "J'ai supprimé quelque chose par erreur",
             "Une opération importée **réapparaît** si tu redéposes le même relevé. Sinon, utilise la **sauvegarde CSV** "
             "(Paramètres) : elle contient toutes tes opérations.",
@@ -586,8 +606,6 @@ with tab_help:
     st.header("Ce que l'app ne fait pas (encore)")
     st.markdown(
         """
-- **Les remboursements** : un achat remboursé compte pour l'instant comme un **revenu** (il gonfle les revenus du mois) au lieu
-  de réduire la dépense. À venir.
 - **« Ne pas compter dans le mois »** n'est pris en compte que dans **Notre foyer**. Dans Mon budget et les activités pro, il n'y a pas
   d'équivalent pour l'instant.
 - **Les projets** (« Mariage », « Maison ») ne sont pas des étiquettes : on ne peut pas encore voir ce qu'un projet a rapporté

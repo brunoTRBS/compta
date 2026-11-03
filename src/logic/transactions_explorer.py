@@ -11,6 +11,7 @@ from typing import Any
 import polars as pl
 
 from src.logic.categories import SCOPE_LABELS, resolve_category
+from src.logic.projects import clean_project
 
 NO_CATEGORY = "(non classé)"
 
@@ -61,8 +62,11 @@ def filter_transactions(
     only_review: bool = False,
     only_exceptional: bool = False,
     include_transfers: bool = False,
+    project: str | None = None,
 ) -> pl.DataFrame:
     """Opérations correspondant aux filtres (tous les critères se cumulent).
+
+    `project` : ne garder que les opérations de ce projet.
 
     `categories` peut contenir NO_CATEGORY pour les opérations sans catégorie.
     `direction` : "expense", "income" ou None.
@@ -95,6 +99,8 @@ def filter_transactions(
         out = out.filter(pl.col("needs_review").fill_null(False))
     if only_exceptional:
         out = out.filter(pl.col("is_exceptional").fill_null(False))
+    if project:
+        out = out.filter(pl.col("project") == project)
     if not include_transfers:
         out = out.filter(~pl.col("is_transfer").fill_null(False))
     needle = normalize(text.strip())
@@ -175,6 +181,11 @@ def plan_edits(
         if exceptional is not None and bool(exceptional) != bool(tx.get("is_exceptional")):
             fields["is_exceptional"] = bool(exceptional)
 
+        if "Projet" in row:
+            project = clean_project(row.get("Projet"))
+            if project != clean_project(tx.get("project")):
+                fields["project"] = project
+
         if fields:
             plan.updates.append({"id": tx["id"], **fields})
     return plan
@@ -187,11 +198,14 @@ def plan_bulk(
     business_id: str | None = None,
     category: str | None = None,
     exceptional: bool | None = None,
+    project: str | None = None,
+    clear_project: bool = False,
 ) -> EditPlan:
     """Applique les mêmes changements à toutes les opérations sélectionnées.
 
     Une catégorie qui n'existe pas pour le budget (ou le sens) d'une opération est refusée
-    pour celle-ci ; ses autres changements s'appliquent.
+    pour celle-ci ; ses autres changements s'appliquent. `project` met les opérations dans ce
+    projet ; `clear_project` les en retire.
     """
     edited = []
     for tx in selected:
@@ -202,6 +216,8 @@ def plan_bulk(
             "Catégorie": category or tx.get("category"),
             "Ne pas compter dans le mois": exceptional,
         })
+        if project or clear_project:
+            edited[-1]["Projet"] = None if clear_project else project
     return plan_edits(selected, edited, categories)
 
 

@@ -75,3 +75,31 @@ def test_default_business_id_joint_account_is_household():
     assert default_business_id({"name": "Compte commun", "owner": "personal"}) == "household"
     assert default_business_id({"name": "Compte perso", "owner": "personal"}) == "personal"
     assert default_business_id({"name": "Compte pro coaching", "owner": "phi_rising"}) == "phi_rising"
+
+
+class TestMissingParticipations:
+    DONE = {"id": "a", "business_id": "household", "category": "Participation Charlotte", "amount": 950.0,
+            "external_id": "cm_a", "date": "2026-10-08", "label": "VIR", "raw_label": "VIR"}
+
+    def test_missing_expense_is_proposed(self):
+        from src.logic.household import missing_participations
+
+        out = missing_participations([self.DONE])
+        assert len(out) == 1 and out[0]["amount"] == -950.0 and out[0]["external_id"] == "cm_a_part"
+
+    def test_existing_expense_is_not_duplicated(self):
+        from src.logic.household import missing_participations
+
+        expense = {"id": "b", "business_id": "personal", "external_id": "cm_a_part", "amount": -950.0}
+        assert missing_participations([self.DONE, expense]) == []
+
+    def test_other_categories_transfers_and_expenses_are_ignored(self):
+        from src.logic.household import missing_participations
+
+        rows = [
+            {**self.DONE, "id": "c", "external_id": "cm_c", "category": "Courses"},
+            {**self.DONE, "id": "d", "external_id": "cm_d", "is_transfer": True},
+            {**self.DONE, "id": "e", "external_id": "cm_e", "amount": -950.0},
+            {**self.DONE, "id": "f", "external_id": None},
+        ]
+        assert missing_participations(rows) == []

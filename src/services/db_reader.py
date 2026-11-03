@@ -20,7 +20,7 @@ _CACHE_TTL = 300
 
 _TXN_COLS = (
     "id,date,amount,label,source,business_id,category,is_income,external_id,created_at,"
-    "account_id,is_transfer,transfer_group_id,needs_review,raw_label,bank_category,is_exceptional"
+    "account_id,is_transfer,transfer_group_id,needs_review,raw_label,bank_category,is_exceptional,project"
 )
 _TXN_LIMIT = 50_000
 # Supabase plafonne une réponse à 1 000 lignes (réglage « Max rows ») : au-delà, les
@@ -45,6 +45,7 @@ _TXN_SCHEMA: dict[str, type[pl.DataType]] = {
     "raw_label": pl.Utf8,
     "bank_category": pl.Utf8,
     "is_exceptional": pl.Boolean,
+    "project": pl.Utf8,
 }
 
 
@@ -338,5 +339,6 @@ def _cast_transactions(df: pl.DataFrame) -> pl.DataFrame:
         pl.col("raw_label").cast(pl.Utf8),
         pl.col("bank_category").cast(pl.Utf8),
         pl.col("is_exceptional").cast(pl.Boolean),
+        pl.col("project").cast(pl.Utf8),
         pl.col("created_at").str.to_datetime(time_unit="us", time_zone="UTC"),
     )

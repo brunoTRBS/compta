@@ -94,6 +94,8 @@ if joint_account:
 c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("Rentrées", _fmt(summary["income"]))
 c2.metric("Dépenses communes", _fmt(summary["common_expenses"]))
+if summary["reimbursed"]:
+    c2.caption(f"après {_fmt(summary['reimbursed'])} de remboursements")
 c3.metric("Perso & épargne Bruno", _fmt(summary["non_common"]),
           help=" / ".join(HOUSEHOLD_NON_COMMON_CATEGORIES))
 c4.metric("Différence", _fmt(summary["difference"]),

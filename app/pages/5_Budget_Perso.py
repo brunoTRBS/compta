@@ -262,6 +262,8 @@ with tab_monthly:
         f"{transfer_income_month:,.2f} € virements reçus"
     )
     c2.metric("Dépenses", f"{expenses_excl_savings:,.2f} €")
+    if summary["reimbursed"]:
+        c2.caption(f"après {summary['reimbursed']:,.2f} € de remboursements")
     c3.metric("Épargne", f"{savings:,.2f} €")
     c3.caption(f"dont {savings_transfer_month:,.2f} € viré vers le Livret")
     c4.metric("Différence", f"{difference:,.2f} €", delta=f"{difference:+,.2f} €" if difference != 0 else None)

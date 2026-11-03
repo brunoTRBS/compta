@@ -15,6 +15,7 @@ from typing import Any
 
 from src.config import (
     EXCEPTIONAL_THRESHOLD,
+    HOUSEHOLD_PARTICIPATION_CATEGORY,
     HOUSEHOLD_REGULAR_CATEGORIES,
     JOINT_OWN_NAME_PATTERNS,
     PARTICIPATION_CATEGORY,
@@ -73,6 +74,30 @@ def propose_exceptional(tx: dict[str, Any]) -> bool:
         and abs(float(tx["amount"])) >= EXCEPTIONAL_THRESHOLD
         and tx.get("category") not in HOUSEHOLD_REGULAR_CATEGORIES
     )
+
+
+def missing_participations(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Dépenses « Participation foyer » qui manquent dans Mon budget.
+
+    Pour chaque rentrée du foyer classée « Participation Charlotte », la dépense perso
+    correspondante doit exister (même identifiant bancaire, suffixe _part). Utile si une
+    ligne a été classée avant que la dépense soit créée.
+
+    Args:
+        rows: toutes les opérations (foyer et perso), avec business_id, category, amount,
+            external_id, is_transfer.
+    """
+    existing = {r.get("external_id") for r in rows if r.get("business_id") == str(BusinessId.PERSONAL)}
+    return [
+        expense
+        for r in rows
+        if is_household(r)
+        and not r.get("is_transfer")
+        and r.get("category") == HOUSEHOLD_PARTICIPATION_CATEGORY
+        and float(r["amount"]) > 0
+        and r.get("external_id")
+        and (expense := participation_expense(r))["external_id"] not in existing
+    ]
 
 
 def participation_expense(tx: dict[str, Any]) -> dict[str, Any]:

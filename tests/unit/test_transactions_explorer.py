@@ -184,3 +184,25 @@ def test_plan_delete_groups_transfers_and_counts_imported():
         {"id": "4", "transfer_group_id": "g1", "external_id": None},
     ]
     assert plan_delete(rows) == (["1", "2"], ["g1"], 1)
+
+
+class TestProject:
+    def test_filter_by_project(self):
+        df = DF.with_columns(pl.Series("project", ["Vacances"] + [None] * (DF.height - 1), dtype=pl.Utf8))
+        assert filter_transactions(df, project="Vacances").height == 1
+        assert filter_transactions(df, project=None).height == filter_transactions(df).height
+
+    def test_edit_sets_and_clears_project(self):
+        tx = {"id": "1", "label": "X", "business_id": "personal", "amount": -10.0, "project": None}
+        row = {"id": "1", "Libellé": "X", "Budget": "personal", "Catégorie": None, "Projet": "  Vacances août "}
+        plan = plan_edits([tx], [row], {})
+        assert plan.updates == [{"id": "1", "project": "Vacances août"}]
+        tx["project"] = "Vacances août"
+        assert plan_edits([tx], [{**row, "Projet": ""}], {}).updates == [{"id": "1", "project": None}]
+        assert plan_edits([tx], [{**row, "Projet": "Vacances août"}], {}).updates == []
+
+    def test_bulk_project(self):
+        tx = {"id": "1", "label": "X", "business_id": "personal", "amount": -10.0, "category": None}
+        assert plan_bulk([tx], {}, project="Mariage").updates == [{"id": "1", "project": "Mariage"}]
+        tx["project"] = "Mariage"
+        assert plan_bulk([tx], {}, clear_project=True).updates == [{"id": "1", "project": None}]

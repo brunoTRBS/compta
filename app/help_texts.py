@@ -38,7 +38,11 @@ prochaine fois », les prochaines sont ignorées toutes seules.
 **Un virement** : choisis « 🔁 Virement entre mes comptes » : les colonnes **De** et **Vers** apparaissent,
 vérifie l'autre compte.
 
-**Plus de détails** : libellé de la banque, mot reconnu, « ne pas compter dans le mois ».
+**Plus de détails** : projet, libellé de la banque, mot reconnu, « ne pas compter dans le mois ».
+
+**Remboursement** : un virement reçu d'un ami qui te rend une avance se classe en catégorie
+**Remboursement** : il réduit tes dépenses au lieu de compter comme un revenu. Range-le dans le même
+budget que la dépense qu'il rembourse.
 """,
     "controle_comptes": """
 **Le contrôle des comptes** vérifie que l'app a bien **toutes** les opérations de chaque compte.
@@ -294,7 +298,11 @@ range les opérations **sans catégorie** déjà en base, après un aperçu de c
 vérifier, hors du mois, virements.
 
 **Corriger** dans le tableau : libellé, **Budget** (pour déplacer une opération d'un budget à
-l'autre), catégorie, ne pas compter dans le mois. Puis **Enregistrer**.
+l'autre), catégorie, ne pas compter dans le mois, **Projet**. Puis **Enregistrer**.
+
+**Projet** : une étiquette libre (« Vacances août ») pour suivre ce qu'un séjour ou un chantier a
+coûté. Coche les lignes, choisis un projet dans « Actions sur la sélection ». Le tableau **Coût des
+projets** en haut de page montre : dépensé − remboursé = **coût net**.
 
 Le tableau affiche les 300 plus récentes du résultat : affine les filtres pour voir les autres.
 """,

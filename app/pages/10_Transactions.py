@@ -9,6 +9,7 @@ import streamlit as st
 from app.components.auth import require_auth
 from app.components.help import page_title, section_title
 from src.logic.categories import SCOPE_LABELS
+from src.logic.projects import clean_project, project_costs, project_names
 from src.logic.transactions_explorer import (
     NO_CATEGORY,
     PERIODS,
@@ -73,10 +74,27 @@ if all_df.is_empty():
     st.stop()
 
 account_names = {a["id"]: a["name"] for a in accounts}
+projects = project_names(all_df)
+costs = project_costs(all_df)
 categories: dict[str, dict[str, set[str]]] = {}
 for cat in categories_df.to_dicts() if not categories_df.is_empty() else []:
     categories.setdefault(cat["business_id"], {}).setdefault(cat["direction"], set()).add(cat["name"])
 category_names = sorted(categories_df["name"].unique().to_list()) if not categories_df.is_empty() else []
+
+# ---------------------------------------------------------------------------
+# Coût des projets
+# ---------------------------------------------------------------------------
+if not costs.is_empty():
+    with st.expander(f"🧳 Coût des projets ({costs.height})", expanded=True):
+        st.caption(
+            "Ce que chaque projet a coûté, tous comptes et tous budgets confondus : "
+            "**dépensé** − **remboursé** = **coût net**."
+        )
+        st.dataframe(
+            costs.to_pandas(), hide_index=True, width="stretch",
+            column_config={name: st.column_config.NumberColumn(format="%.2f €")
+                           for name in ("Dépensé", "Remboursé", "Coût net")},
+        )
 
 # ---------------------------------------------------------------------------
 # Filtres
@@ -110,6 +128,11 @@ only_review = col_t1.toggle("À vérifier seulement", key="tx_review")
 only_exceptional = col_t2.toggle("Hors du mois seulement", key="tx_exceptional")
 include_transfers = col_t3.toggle("Inclure les virements internes", key="tx_transfers")
 
+project_filter = st.selectbox(
+    "Projet", ["Tous les projets", *projects], key="tx_project", disabled=not projects,
+    help="Ne garder que les opérations d'un projet (Vacances août…).",
+)
+
 filtered = filter_transactions(
     all_df,
     date_from=date_from,
@@ -123,6 +146,7 @@ filtered = filter_transactions(
     only_review=only_review,
     only_exceptional=only_exceptional,
     include_transfers=include_transfers,
+    project=None if project_filter == "Tous les projets" else project_filter,
 )
 
 summary = totals(filtered)
@@ -169,6 +193,7 @@ editor_df = pl.DataFrame({
     "Budget": [SCOPE_LABELS.get(r["business_id"], r["business_id"]) for r in rows],
     "Catégorie": [r.get("category") or "" for r in rows],
     "Ne pas compter dans le mois": [bool(r.get("is_exceptional")) for r in rows],
+    "Projet": [r.get("project") or "" for r in rows],
 })
 edited = st.data_editor(
     editor_df.to_pandas(),
@@ -183,6 +208,7 @@ edited = st.data_editor(
         "Budget": st.column_config.SelectboxColumn(options=list(SCOPE_LABELS.values()), required=True),
         "Catégorie": st.column_config.SelectboxColumn(options=["", *category_names]),
         "Ne pas compter dans le mois": st.column_config.CheckboxColumn(),
+        "Projet": st.column_config.TextColumn(help="Étiquette libre pour suivre le coût d'un projet (Vacances août…)"),
     },
     key=f"tx_editor_v{version}",
 )
@@ -212,10 +238,21 @@ st.caption("Coche des lignes dans la colonne « Sél. » du tableau, puis choisi
 if not selected_rows:
     st.info("Aucune ligne sélectionnée.")
 else:
-    col_b, col_c, col_e = st.columns(3)
+    col_b, col_c, col_e, col_p = st.columns(4)
     bulk_budget = col_b.selectbox("Budget", [_UNCHANGED, *SCOPE_LABELS.values()], key="tx_bulk_budget")
     bulk_category = col_c.selectbox("Catégorie", [_UNCHANGED, *category_names], key="tx_bulk_category")
     bulk_exceptional = col_e.selectbox("Ne pas compter dans le mois", [_UNCHANGED, "Oui", "Non"], key="tx_bulk_exceptional")
+
+    _REMOVE_PROJECT = "(retirer du projet)"
+    _NEW_PROJECT = "➕ Nouveau projet…"
+    bulk_project_choice = col_p.selectbox(
+        "Projet", [_UNCHANGED, *projects, _NEW_PROJECT, _REMOVE_PROJECT], key="tx_bulk_project"
+    )
+    bulk_project = None
+    if bulk_project_choice == _NEW_PROJECT:
+        bulk_project = clean_project(col_p.text_input("Nom du projet", key="tx_bulk_project_name"))
+    elif bulk_project_choice not in (_UNCHANGED, _REMOVE_PROJECT):
+        bulk_project = bulk_project_choice
 
     if st.button(f"Appliquer aux {len(selected_rows)} ligne(s)", key="tx_bulk_apply"):
         plan = plan_bulk(
@@ -224,6 +261,8 @@ else:
             business_id=_BUDGET_BY_LABEL.get(bulk_budget),
             category=None if bulk_category == _UNCHANGED else bulk_category,
             exceptional={"Oui": True, "Non": False}.get(bulk_exceptional),
+            project=bulk_project,
+            clear_project=bulk_project_choice == _REMOVE_PROJECT,
         )
         try:
             bulk_update_transaction_fields(plan.updates)

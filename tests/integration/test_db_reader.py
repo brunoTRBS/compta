@@ -44,6 +44,7 @@ _TX_ROW = {
     "raw_label": None,
     "bank_category": None,
     "is_exceptional": False,
+    "project": None,
 }
 
 

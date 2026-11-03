@@ -10,6 +10,7 @@ from app.components.auth import require_auth
 from app.components.help import page_title
 from app.components.reconciliation_section import render_reconciliation_section
 from src.config import BusinessId
+from src.logic.household import missing_participations
 from src.logic.household_budget import retro_classify
 from src.logic.import_pipeline import match_manual_entries
 from src.logic.inbox import (
@@ -25,6 +26,7 @@ from src.logic.inbox import (
     COL_LABEL,
     COL_OFF_MONTH,
     COL_PATTERN,
+    COL_PROJECT,
     COL_REASON,
     COL_RULE,
     COL_SUGGESTED,
@@ -76,6 +78,32 @@ def _clean(value: Any) -> Any:
     if isinstance(value, float) and math.isnan(value):
         return None
     return value
+
+
+def _save_participations(participations: list[dict[str, Any]]) -> int:
+    """Crée les dépenses « Participation foyer » de Mon budget. Une participation déjà saisie à
+    la main n'est pas recréée : la saisie reçoit juste la référence bancaire.
+
+    Returns:
+        Le nombre de participations déjà saisies (rattachées au lieu d'être créées).
+    """
+    if not participations:
+        return 0
+    candidates = [
+        c for c in read_manual_candidates(
+            str(BusinessId.PERSONAL), participations, _PARTICIPATION_MATCH_WINDOW_DAYS,
+        )
+        if c["amount"] < 0
+    ]
+    to_insert, links = match_manual_entries(
+        [{**p, "account_id": None} for p in participations],
+        candidates,
+        window_days=_PARTICIPATION_MATCH_WINDOW_DAYS,
+    )
+    link_transactions_to_bank(links)
+    kept = {p["external_id"] for p in to_insert}
+    bulk_upsert_transactions([p for p in participations if p["external_id"] in kept])
+    return len(links)
 
 
 try:
@@ -157,6 +185,9 @@ else:
                 options=all_account_labels, help="Le compte où l'argent est arrivé."
             ),
             COL_PATTERN: st.column_config.TextColumn(help="Le mot cherché dans le libellé de la banque."),
+            COL_PROJECT: st.column_config.TextColumn(
+                help="Facultatif : une étiquette pour suivre le coût d'un projet (Vacances août…)."
+            ),
             COL_OFF_MONTH: st.column_config.CheckboxColumn(
                 help="Pour une dépense ou une rentrée hors du quotidien (apport, caution, erreur…) : "
                      "affichée à part dans le budget du foyer."
@@ -176,25 +207,7 @@ else:
             insert_transactions(plan.legs)
             bulk_update_transaction_fields(plan.updates)
 
-            n_already_entered = 0
-            if plan.participations:
-                # Une participation déjà saisie à la main n'est pas recréée : la saisie
-                # reçoit juste la référence bancaire.
-                candidates = [
-                    c for c in read_manual_candidates(
-                        str(BusinessId.PERSONAL), plan.participations, _PARTICIPATION_MATCH_WINDOW_DAYS,
-                    )
-                    if c["amount"] < 0
-                ]
-                to_insert, links = match_manual_entries(
-                    [{**p, "account_id": None} for p in plan.participations],
-                    candidates,
-                    window_days=_PARTICIPATION_MATCH_WINDOW_DAYS,
-                )
-                link_transactions_to_bank(links)
-                kept = {p["external_id"] for p in to_insert}
-                bulk_upsert_transactions([p for p in plan.participations if p["external_id"] in kept])
-                n_already_entered = len(links)
+            n_already_entered = _save_participations(plan.participations)
 
             for rule in plan.rules:
                 insert_categorization_rule(rule)
@@ -233,6 +246,25 @@ with st.expander("🛠️ Outils"):
         "déjà importées, repère les opérations exceptionnelles (gros montants) et annule les "
         "virements rejetés."
     )
+    st.caption(
+        "**Recréer les participations manquantes** : si une rentrée du foyer est classée « Participation "
+        "Charlotte » mais que la dépense « Participation foyer » n'apparaît pas dans Mon budget."
+    )
+    if st.button("🔧 Recréer les participations manquantes", key="participation_repair"):
+        try:
+            missing = missing_participations(all_df.to_dicts() if not all_df.is_empty() else [])
+            n_linked = _save_participations(missing)
+            invalidate_cache()
+            st.session_state[_MESSAGES_KEY] = [(
+                "success",
+                f"{len(missing) - n_linked} dépense(s) « Participation foyer » créée(s), "
+                f"{n_linked} déjà saisie(s) à la main et rattachée(s).",
+            )]
+            st.session_state[_VERSION_KEY] = version + 1
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Erreur : {exc}")
+
     if st.button("⚡ Classer l'historique du foyer", key="household_retro"):
         try:
             household_all = all_df.filter(

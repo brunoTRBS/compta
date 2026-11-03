@@ -436,3 +436,20 @@ class TestTransferWithoutDetails:
         out = _op("695", "VIR SEPA CHARLOTTE PARIS", -695.0)
         table = inbox_table([out], ACCOUNTS, CATEGORIES, {})
         assert table[COL_FROM] == [account_label(ACCOUNTS[1])]
+
+
+class TestProject:
+    def test_project_is_saved_with_the_line(self):
+        from src.logic.inbox import COL_PROJECT
+
+        plan = _plan(CARD, **{COL_CATEGORY: "Courses", COL_PROJECT: "  Vacances août "})
+        assert plan.updates == [{"id": "card", "category": "Courses", "project": "Vacances août"}]
+
+    def test_untouched_project_changes_nothing(self):
+        from src.logic.inbox import COL_PROJECT
+
+        tx = {**CARD, "project": "Vacances août"}
+        assert _plan(tx, **{COL_PROJECT: "Vacances août"}).updates == []
+
+    def test_hidden_project_column_is_ignored(self):
+        assert "project" not in str(_plan(CARD, **{COL_CATEGORY: "Courses"}).updates)

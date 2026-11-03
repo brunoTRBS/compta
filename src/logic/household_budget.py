@@ -12,10 +12,11 @@ from typing import Any
 
 import polars as pl
 
-from src.config import HOUSEHOLD_NON_COMMON_CATEGORIES, JOINT_CARD_OWNERS
+from src.config import HOUSEHOLD_NON_COMMON_CATEGORIES, JOINT_CARD_OWNERS, REIMBURSEMENT_CATEGORY
 from src.logic.categorizer import apply_rules
 from src.logic.household import propose_exceptional
 from src.logic.inbox import rule_updates
+from src.logic.reimbursements import reimbursed_amount
 from src.logic.transfers import find_rejected_pairs
 
 UNCATEGORIZED = "non classé"
@@ -49,14 +50,18 @@ def summarize(df: pl.DataFrame) -> dict[str, float]:
         difference (= rentrées - toutes les sorties).
     """
     if df.is_empty():
-        return {"income": 0.0, "common_expenses": 0.0, "non_common": 0.0, "difference": 0.0}
-    income = float(df.filter(pl.col("amount") > 0)["amount"].sum() or 0.0)
+        return {"income": 0.0, "common_expenses": 0.0, "non_common": 0.0, "reimbursed": 0.0,
+                "difference": 0.0}
+    # Un remboursement reçu réduit les dépenses communes : il ne compte pas comme une rentrée
+    reimbursed = reimbursed_amount(df)
+    income = float(df.filter(pl.col("amount") > 0)["amount"].sum() or 0.0) - reimbursed
     out = df.filter(pl.col("amount") < 0)
     non_common = abs(float(out.filter(_is_non_common())["amount"].sum() or 0.0))
-    common = abs(float(out.filter(~_is_non_common().fill_null(False))["amount"].sum() or 0.0))
+    common = abs(float(out.filter(~_is_non_common().fill_null(False))["amount"].sum() or 0.0)) - reimbursed
     return {
         "income": round(income, 2),
         "common_expenses": round(common, 2),
+        "reimbursed": reimbursed,
         "non_common": round(non_common, 2),
         "difference": round(income - common - non_common, 2),
     }
@@ -73,7 +78,10 @@ def common_expenses(df: pl.DataFrame) -> pl.DataFrame:
 
 def contributions(df: pl.DataFrame) -> pl.DataFrame:
     """Rentrées par catégorie (qui met quoi) : category, total, pct."""
-    income = df.filter(pl.col("amount") > 0) if not df.is_empty() else df
+    income = (
+        df.filter((pl.col("amount") > 0) & (pl.col("category").fill_null("") != REIMBURSEMENT_CATEGORY))
+        if not df.is_empty() else df
+    )
     if income.is_empty():
         return pl.DataFrame(schema={"category": pl.Utf8, "total": pl.Float64, "pct": pl.Float64})
     grouped = (

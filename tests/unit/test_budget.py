@@ -109,7 +109,7 @@ class TestComputeSavingsRate:
 class TestComputeBudgetSummary:
     def test_expected_keys(self, personal_transactions):
         summary = compute_budget_summary(personal_transactions, year=2024)
-        assert set(summary.keys()) == {"income", "expenses", "savings", "savings_rate", "top_category"}
+        assert set(summary.keys()) == {"income", "expenses", "reimbursed", "savings", "savings_rate", "top_category"}
 
     def test_income_value(self, personal_transactions):
         summary = compute_budget_summary(personal_transactions, year=2024)

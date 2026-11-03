@@ -38,6 +38,7 @@ from src.logic.household import (
     propose_exceptional,
     review_kind,
 )
+from src.logic.projects import clean_project
 from src.logic.transfers import default_counterpart, resolve_transfer_review
 
 # Priorité des règles créées depuis la file : au-dessus des règles génériques du seed
@@ -115,12 +116,13 @@ COL_FROM = "De"
 COL_TO = "Vers"
 COL_PATTERN = "Mot reconnu"
 COL_OFF_MONTH = "Ne pas compter dans le mois"
+COL_PROJECT = "Projet"
 COL_BANK_LABEL = "Libellé de la banque"
 COL_BANK_CATEGORY = "Catégorie de la banque"
 
 _MAIN_COLUMNS = [COL_REASON, COL_DATE, COL_ACCOUNT, COL_LABEL, COL_AMOUNT, COL_COUNTS_FOR,
                  COL_SUGGESTED, COL_CATEGORY, COL_RULE]
-_DETAIL_COLUMNS = [COL_PATTERN, COL_OFF_MONTH, COL_BANK_LABEL, COL_BANK_CATEGORY]
+_DETAIL_COLUMNS = [COL_PROJECT, COL_PATTERN, COL_OFF_MONTH, COL_BANK_LABEL, COL_BANK_CATEGORY]
 
 
 def account_label(account: dict[str, Any]) -> str:
@@ -231,7 +233,7 @@ def inbox_table(
                                      COL_LABEL: [], COL_AMOUNT: [], COL_COUNTS_FOR: [],
                                      COL_CATEGORY: [], COL_SUGGESTED: [], COL_RULE: [],
                                      COL_FROM: [], COL_TO: [], COL_PATTERN: [],
-                                     COL_OFF_MONTH: [], COL_BANK_LABEL: [],
+                                     COL_OFF_MONTH: [], COL_PROJECT: [], COL_BANK_LABEL: [],
                                      COL_BANK_CATEGORY: []}
     for tx in ordered:
         affectation = proposed_affectation(tx)
@@ -260,6 +262,7 @@ def inbox_table(
         columns[COL_TO].append(destination)
         columns[COL_PATTERN].append(suggest_pattern(tx))
         columns[COL_OFF_MONTH].append(bool(tx.get("is_exceptional")) or propose_exceptional(tx))
+        columns[COL_PROJECT].append(tx.get("project") or "")
         columns[COL_BANK_LABEL].append(tx.get("raw_label") or "")
         columns[COL_BANK_CATEGORY].append(tx.get("bank_category") or "")
     return columns
@@ -389,6 +392,11 @@ def plan_inbox_changes(
 
         if tx.get("needs_review"):
             fields["needs_review"] = False
+
+        if COL_PROJECT in row:
+            project = clean_project(row.get(COL_PROJECT))
+            if project != clean_project(tx.get("project")):
+                fields["project"] = project
 
         off_month = row.get(COL_OFF_MONTH)
         if off_month is not None and bool(off_month) != bool(tx.get("is_exceptional")):
