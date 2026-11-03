@@ -54,6 +54,11 @@ expliquer exactement la variation du solde.
 - ⚠️ **écart de X €** : il manque quelque chose (période non importée, ligne supprimée) ou une
   saisie ne correspond à rien. Le détail par période est dans « Détail ».
 - 🆕 : un seul relevé pour l'instant, le contrôle commence au prochain.
+
+Les **saisies à la main sans équivalent sur le relevé** (espèces, remboursement en liquide) ne sont pas comptées : elles
+ne sont pas sur le relevé de la banque. L'app te rappelle leur nombre sous le compte.
+Le contrôle regarde l'**écart cumulé depuis le premier relevé** : un paiement par carte que la banque passe
+quelques jours après l'achat décale deux périodes en sens contraire, et ne crée donc plus d'alerte une fois passé.
 """,
     # ------------------------------------------------------------------ sync
     "sync": """

@@ -6,8 +6,19 @@ import polars as pl
 import streamlit as st
 
 from app.components.help import section_title
-from src.logic.reconciliation import account_status, check_account
+from src.logic.reconciliation import account_status, check_account, split_unmatched_manual
 from src.services.db_reader import read_statement_balances, read_transactions
+
+
+def _caption_manual(manual_only: pl.DataFrame) -> None:
+    """Rappelle les saisies à la main laissées de côté (elles ne sont pas sur le relevé)."""
+    if manual_only.is_empty():
+        return
+    total = float(manual_only["amount"].sum())
+    st.caption(
+        f"{manual_only.height} saisie(s) à la main sans équivalent sur le relevé ne sont pas comptées "
+        f"({total:+,.2f} €) : espèces, remboursements en liquide, côté d'un virement créé par l'app…"
+    )
 
 
 def render_reconciliation_section(accounts: list[dict[str, Any]]) -> None:
@@ -17,7 +28,7 @@ def render_reconciliation_section(accounts: list[dict[str, Any]]) -> None:
         accounts: comptes (fetch_accounts) — seuls ceux reconnus par un n° de relevé
             (bank_account_number) sont contrôlés.
     """
-    section_title("✅ Contrôle des comptes", "controle_comptes")
+    section_title("🔍 Contrôle des comptes", "controle_comptes")
     st.caption(
         "À chaque import, l'app note le solde réel du compte. Entre deux relevés, ses "
         "opérations doivent expliquer exactement la variation du solde — sinon il manque "
@@ -54,14 +65,20 @@ def render_reconciliation_section(accounts: list[dict[str, Any]]) -> None:
         )
         if not transactions.is_empty():
             transactions = transactions.filter(pl.col("account_id") == account["id"])
+        # Les saisies à la main sans équivalent sur le relevé (espèces…) ne comptent pas
+        transactions, manual_only = split_unmatched_manual(transactions)
+        if not manual_only.is_empty():
+            manual_only = manual_only.filter(pl.col("date") > snapshots["date"].min())
         periods = check_account(snapshots, transactions)
         complete, total_gap = account_status(periods)
 
         if complete:
             st.markdown(f"✅ {header} — complet.")
+            _caption_manual(manual_only)
             continue
 
         st.markdown(f"⚠️ {header} — **écart de {total_gap:+,.2f} €**.")
+        _caption_manual(manual_only)
         with st.expander(f"Détail — {account['name']}"):
             st.caption(
                 "Écart positif : il manque une rentrée ou une dépense est en trop dans l'app. "
@@ -71,13 +88,13 @@ def render_reconciliation_section(accounts: list[dict[str, Any]]) -> None:
                 pl.DataFrame([p for p in periods if abs(p["gap"]) >= 0.01])
                 .rename({
                     "start": "Du", "end": "Au", "bank_change": "Variation banque",
-                    "app_change": "Opérations app", "gap": "Écart",
+                    "app_change": "Opérations app", "gap": "Écart", "cumulative_gap": "Écart cumulé",
                 })
                 .to_pandas(),
                 hide_index=True,
                 width="stretch",
                 column_config={
                     c: st.column_config.NumberColumn(format="%.2f €")
-                    for c in ("Variation banque", "Opérations app", "Écart")
+                    for c in ("Variation banque", "Opérations app", "Écart", "Écart cumulé")
                 },
             )

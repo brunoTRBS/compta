@@ -34,6 +34,21 @@ def statement_closing_balance(rows: list[dict[str, Any]]) -> tuple[str, float] |
     return last_date, float(closing["balance"])
 
 
+def split_unmatched_manual(transactions: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Sépare les opérations qui peuvent figurer sur le relevé des saisies à la main restées sans
+    équivalent (pas de référence bancaire) : espèces, remboursements de la main à la main, côté
+    d'un virement créé par l'app… Elles ne sont pas sur le relevé, donc ne comptent pas dans le
+    contrôle du solde (une saisie rapprochée d'une ligne du relevé, elle, porte sa référence).
+
+    Returns:
+        (opérations du relevé, saisies à la main sans équivalent)
+    """
+    if transactions.is_empty() or "source" not in transactions.columns:
+        return transactions, transactions.clear() if not transactions.is_empty() else transactions
+    manual = (pl.col("source") == "manual") & pl.col("external_id").is_null()
+    return transactions.filter(~manual), transactions.filter(manual)
+
+
 def check_account(
     snapshots: pl.DataFrame,
     transactions: pl.DataFrame,
@@ -61,6 +76,7 @@ def check_account(
         )
 
     periods: list[dict[str, Any]] = []
+    running = 0.0
     for prev, cur in zip(snaps, snaps[1:], strict=False):
         start, end = _as_date(prev["date"]), _as_date(cur["date"])
         app_change = 0.0
@@ -69,20 +85,27 @@ def check_account(
                 tx.filter((pl.col("date") > start) & (pl.col("date") <= end))["amount"].sum() or 0.0
             )
         bank_change = float(cur["balance"]) - float(prev["balance"])
+        running += bank_change - app_change
         periods.append({
             "start": start,
             "end": end,
             "bank_change": round(bank_change, 2),
             "app_change": round(app_change, 2),
             "gap": round(bank_change - app_change, 2),
+            "cumulative_gap": round(running, 2),
         })
     return periods
 
 
 def account_status(periods: list[dict[str, Any]]) -> tuple[bool, float]:
-    """(compte complet ?, total des écarts) — complet si chaque période tombe juste."""
+    """(compte complet ?, écart cumulé) — complet si l'écart cumulé depuis le premier solde est nul.
+
+    On regarde le cumul et non chaque période : un paiement par carte que la banque passe
+    quelques jours après l'achat décale deux périodes consécutives en sens contraire (+14 puis
+    −14) ; ensemble, elles tombent juste.
+    """
     total_gap = round(sum(p["gap"] for p in periods), 2)
-    return all(abs(p["gap"]) < TOLERANCE for p in periods), total_gap
+    return abs(total_gap) < TOLERANCE, total_gap
 
 
 def _as_date(value: Any) -> Date:

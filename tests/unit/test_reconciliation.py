@@ -70,3 +70,51 @@ def test_participation_lines_ignored():
 
 def test_single_snapshot_no_check():
     assert check_account(_snaps(("2026-10-12", 1.0)), _txs()) == []
+
+
+class TestSplitUnmatchedManual:
+    def _df(self):
+        import polars as pl
+
+        return pl.DataFrame({
+            "id": ["bank", "linked", "cash", "leg"],
+            "source": ["bank", "manual", "manual", "manual"],
+            "external_id": ["cm_1", "cm_2", None, None],
+            "amount": [-10.0, -5.0, 20.0, -3.1],
+        })
+
+    def test_manual_lines_without_bank_reference_are_set_aside(self):
+        from src.logic.reconciliation import split_unmatched_manual
+
+        on_statement, manual_only = split_unmatched_manual(self._df())
+        assert on_statement["id"].to_list() == ["bank", "linked"]   # rapprochée : garde sa référence
+        assert manual_only["id"].to_list() == ["cash", "leg"]
+
+    def test_empty_and_missing_column(self):
+        import polars as pl
+
+        from src.logic.reconciliation import split_unmatched_manual
+
+        empty = pl.DataFrame()
+        assert split_unmatched_manual(empty)[0].is_empty()
+        no_source = pl.DataFrame({"id": ["a"], "amount": [1.0]})
+        assert split_unmatched_manual(no_source)[0].height == 1
+
+
+def test_card_payment_booked_later_cancels_out_over_two_periods():
+    """Achat du 28/10 (−14 €) passé par la banque le 29/10 : +14 sur la 1re période, −14 sur la 2e."""
+    periods = check_account(
+        _snaps(("2026-10-12", 100.0), ("2026-10-28", 90.0), ("2026-10-30", 76.0)),
+        _txs(("2026-10-20", -10.0, "a"), ("2026-10-28", -14.0, "b")),
+    )
+    assert [p["gap"] for p in periods] == [14.0, -14.0]
+    assert periods[-1]["cumulative_gap"] == 0.0
+    assert account_status(periods) == (True, 0.0)
+
+
+def test_real_missing_line_is_still_flagged():
+    periods = check_account(
+        _snaps(("2026-10-12", 100.0), ("2026-10-30", 80.0)),
+        _txs(("2026-10-20", -10.0, "a")),
+    )
+    assert account_status(periods) == (False, -10.0)
