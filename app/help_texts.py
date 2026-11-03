@@ -21,14 +21,22 @@ chaque ligne compte) → 👀 **Regarder** les budgets.
 
 **Pour chaque ligne**, regarde trois choses :
 - **Payé avec** : le compte d'où vient la ligne (tu ne le changes pas) ;
-- **Ça compte pour** : 🏠 Notre foyer, 👤 Moi, 💼 Phi Rising, 📸 Booth in Lyon, ou 🔁 un virement
-  entre tes comptes. Tout ce qui vient du compte commun compte pour le foyer, **sauf si tu le changes** ;
+- **Ça compte pour** : 🏠 Notre foyer, 👤 Moi, 💼 Phi Rising, 📸 Booth in Lyon, 🔁 un virement
+  entre tes comptes, ou ⛔ **Ne pas compter**. Tout ce qui vient du compte commun compte pour le
+  foyer, **sauf si tu le changes** ;
 - **Catégorie** : ✨ veut dire qu'elle est déjà proposée.
 
 Puis clique sur **✅ Enregistrer**. Les lignes que tu ne touches pas sont validées telles quelles.
 
 **Pareil la prochaine fois** : coche-la pour que les prochaines lignes avec le même mot se rangent
 toutes seules (au même endroit, avec la même catégorie).
+
+**⛔ Ne pas compter** : pour une ligne déjà comptée ailleurs, comme l'**URSSAF** que tu paies (elle est
+déjà calculée). Elle reste dans le solde du compte mais sort de tous les budgets. Avec « Pareil la
+prochaine fois », les prochaines sont ignorées toutes seules.
+
+**Un virement** : choisis « 🔁 Virement entre mes comptes » : les colonnes **De** et **Vers** apparaissent,
+vérifie l'autre compte.
 
 **Plus de détails** : libellé de la banque, mot reconnu, « ne pas compter dans le mois ».
 """,

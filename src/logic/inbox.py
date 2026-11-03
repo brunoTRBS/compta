@@ -24,7 +24,12 @@ from typing import Any
 
 import polars as pl
 
-from src.config import HOUSEHOLD_PARTICIPATION_CATEGORY, JOINT_ACCOUNT_NAME, BusinessId
+from src.config import (
+    HOUSEHOLD_PARTICIPATION_CATEGORY,
+    IGNORED_CATEGORY,
+    JOINT_ACCOUNT_NAME,
+    BusinessId,
+)
 from src.logic.categories import resolve_category
 from src.logic.categorizer import apply_rules
 from src.logic.household import (
@@ -79,6 +84,7 @@ def suggest_pattern(tx: dict[str, Any]) -> str:
 
 
 TRANSFER = "transfer"
+IGNORED = "ignored"
 
 # « Ça compte pour » : les choix proposés, dans l'ordre d'affichage
 AFFECTATIONS: dict[str, str] = {
@@ -87,6 +93,7 @@ AFFECTATIONS: dict[str, str] = {
     str(BusinessId.PHI_RISING): "💼 Phi Rising",
     str(BusinessId.BOOTH_IN_LYON): "📸 Booth in Lyon",
     TRANSFER: "🔁 Virement entre mes comptes",
+    IGNORED: "⛔ Ne pas compter",
 }
 _AFFECTATION_KEYS = {label: key for key, label in AFFECTATIONS.items()}
 
@@ -230,14 +237,14 @@ def inbox_table(
         affectation = proposed_affectation(tx)
         own = account_by_id.get(tx.get("account_id"))
         own_label = account_label(own) if own else None
-        origin, destination = None, None
+        # De / Vers sont proposés pour toutes les lignes : ils servent dès qu'on passe une ligne
+        # en « virement entre mes comptes » (l'autre compte est une proposition à vérifier)
+        other = default_counterpart(tx, accounts)
+        other_label = account_label(other) if other else None
+        origin, destination = (own_label, other_label) if float(tx["amount"]) < 0 \
+            else (other_label, own_label)
         category, suggested = None, False
-        if affectation == TRANSFER:
-            other = default_counterpart(tx, accounts)
-            other_label = account_label(other) if other else None
-            origin, destination = (own_label, other_label) if float(tx["amount"]) < 0 \
-                else (other_label, own_label)
-        else:
+        if affectation != TRANSFER:
             category, suggested = proposed_category(tx, suggestions, categories)
         columns["id"].append(tx["id"])
         columns[COL_REASON].append(inbox_reason(tx))
@@ -258,11 +265,22 @@ def inbox_table(
     return columns
 
 
-def visible_columns(table: dict[str, list[Any]], details: bool) -> list[str]:
+def transfer_chosen(edited_rows: dict[Any, dict[str, Any]]) -> bool:
+    """Une ligne vient-elle d'être passée en « virement entre mes comptes » dans le tableau ?
+    (edited_rows : l'état du tableau, {n° de ligne: {colonne: valeur}})."""
+    return any(
+        (changes or {}).get(COL_COUNTS_FOR) == AFFECTATIONS[TRANSFER] for changes in edited_rows.values()
+    )
+
+
+def visible_columns(table: dict[str, list[Any]], details: bool, transfer_wanted: bool = False) -> list[str]:
     """Colonnes à afficher : l'essentiel ; les détails sur demande ; De/Vers dès qu'une ligne
-    est un virement entre tes comptes (sinon on ne saurait pas où choisir l'autre compte)."""
+    est (ou vient d'être choisie comme) un virement entre tes comptes, sinon on ne saurait pas
+    où choisir l'autre compte."""
     names = ["id", *_MAIN_COLUMNS]
-    has_transfer = any(label == AFFECTATIONS[TRANSFER] for label in table[COL_COUNTS_FOR])
+    has_transfer = transfer_wanted or any(
+        label == AFFECTATIONS[TRANSFER] for label in table[COL_COUNTS_FOR]
+    )
     if has_transfer or details:
         names[names.index(COL_CATEGORY) + 1:names.index(COL_CATEGORY) + 1] = [COL_FROM, COL_TO]
     if details:
@@ -310,6 +328,17 @@ def plan_inbox_changes(
         if label and label != tx["label"]:
             fields["label"] = label
 
+        # --- ne pas compter (déjà comptée ailleurs : l'URSSAF payée par exemple) ----------
+        if affectation == IGNORED:
+            fields.update({"category": IGNORED_CATEGORY, "needs_review": False})
+            plan.updates.append({"id": tx["id"], **fields})
+            pattern = (row.get(COL_PATTERN) or "").strip()
+            if row.get(COL_RULE) and pattern:
+                plan.rules.append(
+                    build_rule(pattern, IGNORED_CATEGORY, tx["business_id"], direction, None)
+                )
+            continue
+
         # --- virement entre deux de tes comptes ------------------------------------------
         if affectation == TRANSFER:
             # L'autre côté est celui des deux choix (De, Vers) qui n'est pas le compte du relevé
@@ -320,7 +349,7 @@ def plan_inbox_changes(
             }
             if len(chosen) != 1:
                 plan.errors.append(
-                    f"« {name} » : choisis l'autre compte du virement (colonnes De et Vers, visibles avec « Plus de détails »)."
+                    f"« {name} » : choisis l'autre compte du virement (colonnes De et Vers)."
                     if not chosen else f"« {name} » : un virement n'a qu'un autre compte, garde-en un seul."
                 )
                 if fields:

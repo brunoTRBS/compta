@@ -13,6 +13,7 @@ from typing import Literal
 import polars as pl
 import streamlit as st
 
+from src.config import IGNORED_CATEGORY
 from src.services.supabase import get_supabase
 
 _CACHE_TTL = 300
@@ -58,7 +59,8 @@ def read_transactions(
 ) -> pl.DataFrame:
     """Lit les transactions via Supabase REST. Retourne un DataFrame Polars typé.
 
-    Par défaut, exclut les virements internes (is_transfer=true) : ils ne
+    Par défaut, exclut les lignes de catégorie « À ne pas compter » et les virements internes
+    (is_transfer=true) : ils ne
     représentent jamais du CA, une dépense ou une base URSSAF, seulement un
     déplacement d'argent entre deux comptes. Passer include_transfers=True
     pour les vues qui suivent l'argent compte par compte (ex : Vue consolidée).
@@ -88,7 +90,11 @@ def read_transactions(
     data = _fetch_pages(q.order("date", desc=True))
     if not data:
         return pl.DataFrame(schema=_TXN_SCHEMA)
-    return _cast_transactions(pl.DataFrame(data, infer_schema_length=None))
+    df = _cast_transactions(pl.DataFrame(data, infer_schema_length=None))
+    if not include_transfers:
+        # Les lignes « à ne pas compter » (URSSAF déjà calculée…) sortent des budgets
+        df = df.filter(pl.col("category").fill_null("") != IGNORED_CATEGORY)
+    return df
 
 
 @st.cache_data(ttl=_CACHE_TTL)

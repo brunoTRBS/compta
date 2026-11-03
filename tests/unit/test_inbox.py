@@ -388,3 +388,51 @@ class TestRuleUpdates:
     def test_nothing_matches(self):
         other = _op("o", "BOULANGERIE", -3.0, business_id="household")
         assert rule_updates(self._df(other), self.RULES) == []
+
+
+class TestIgnored:
+    """« Ne pas compter » : l'URSSAF payée est déjà calculée, la ligne sort des budgets."""
+
+    URSSAF = _op("urssaf", "FACTURE CARTE DU 011025 URSSAF RA VENISSIEUX", -560.0,
+                 business_id="phi_rising", account_id="acc-phi")
+
+    def test_ignored_line_gets_the_reserved_category(self):
+        from src.config import IGNORED_CATEGORY
+        from src.logic.inbox import IGNORED
+
+        plan = _plan(self.URSSAF, **{COL_COUNTS_FOR: AFFECTATIONS[IGNORED]})
+        assert plan.updates == [{"id": "urssaf", "category": IGNORED_CATEGORY, "needs_review": False}]
+        assert plan.errors == [] and plan.legs == []
+
+    def test_rule_remembers_it_for_the_next_statements(self):
+        from src.config import IGNORED_CATEGORY
+        from src.logic.inbox import IGNORED
+
+        plan = _plan(self.URSSAF, **{COL_COUNTS_FOR: AFFECTATIONS[IGNORED], COL_RULE: True,
+                                     COL_PATTERN: "URSSAF"})
+        rule = plan.rules[0]
+        assert (rule["pattern"], rule["category"]) == ("URSSAF", IGNORED_CATEGORY)
+        assert rule["business_id"] == "phi_rising" and rule["target_business_id"] is None
+
+    def test_choice_is_offered_in_the_list(self):
+        assert "⛔" in AFFECTATIONS["ignored"]
+
+
+class TestTransferWithoutDetails:
+    def test_transfer_chosen_detects_the_edit(self):
+        from src.logic.inbox import transfer_chosen
+
+        assert transfer_chosen({0: {COL_COUNTS_FOR: AFFECTATIONS[TRANSFER]}})
+        assert not transfer_chosen({0: {COL_CATEGORY: "Courses"}, 1: {}})
+        assert not transfer_chosen({})
+
+    def test_columns_appear_as_soon_as_a_transfer_is_chosen(self):
+        table = inbox_table([PLAIN], ACCOUNTS, CATEGORIES, {})
+        assert COL_FROM not in visible_columns(table, details=False)
+        assert COL_FROM in visible_columns(table, details=False, transfer_wanted=True)
+
+    def test_other_account_is_proposed_for_every_line(self):
+        """Une ligne du commun (−695 €) qu'on passe en virement a déjà De / Vers à vérifier."""
+        out = _op("695", "VIR SEPA CHARLOTTE PARIS", -695.0)
+        table = inbox_table([out], ACCOUNTS, CATEGORIES, {})
+        assert table[COL_FROM] == [account_label(ACCOUNTS[1])]

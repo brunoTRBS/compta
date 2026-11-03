@@ -356,6 +356,15 @@ with tab_scenarios:
         "La dépense compte dans **Mon budget** et ne baisse pas le bénéfice de Phi Rising (qui compte déjà comme revenu chez toi) : elle n'est comptée qu'une fois.",
     )
     _scenario(
+        "🧾 L'URSSAF payée depuis le compte pro",
+        "Chaque mois, ton relevé pro contient un paiement « URSSAF ». Le montant est déjà calculé par l'app : le compter aussi le ferait payer deux fois.",
+        [
+            "Dans **À classer**, sur la ligne, change **Ça compte pour** en **⛔ Ne pas compter**.",
+            "Coche **Pareil la prochaine fois** (dans *Plus de détails*, vérifie le mot reconnu : « URSSAF »), puis **Enregistrer**.",
+        ],
+        "La ligne reste dans le solde du compte (le contrôle des comptes reste ✅) mais n'entre dans aucun budget. Tu n'as pas besoin de la supprimer, et elle ne revient pas au prochain relevé : les prochains paiements URSSAF seront ignorés tout seuls.",
+    )
+    _scenario(
         "🧔 Les achats de Bruno avec sa carte (1295)",
         "Les paiements « CARTE 1295 » sont ceux de Bruno sur le compte commun.",
         [
@@ -413,7 +422,7 @@ with tab_scenarios:
         "La banque a viré par erreur de l'argent du compte pro vers le commun, puis il est revenu : ça n'aurait jamais dû exister.",
         [
             "**Ne supprime pas** la ligne : elle a vraiment bougé le solde du compte.",
-            "Dans **À classer**, passe **Ça compte pour** sur **🔁 Virement entre mes comptes** et choisis l'autre compte (dans *Plus de détails*).",
+            "Dans **À classer**, passe **Ça compte pour** sur **🔁 Virement entre mes comptes** et vérifie l'autre compte dans les colonnes **De** et **Vers** qui apparaissent.",
             "Variante : coche **Ne pas compter dans le mois** (Budget du foyer → Opérations du mois).",
         ],
         "L'argent sorti est compensé : aucun budget n'est touché, et le **contrôle des comptes** reste ✅.",
@@ -512,6 +521,7 @@ with tab_lexicon:
 |---|---|
 | **Payé avec** | Le compte d'où vient la ligne (le relevé où elle apparaît). Tu ne le changes pas. |
 | **Ça compte pour** | Le budget où la ligne compte : Notre foyer, Moi, Phi Rising ou Booth in Lyon. Une ligne n'en a qu'un. |
+| **Ne pas compter** ⛔ | Une ligne déjà comptée ailleurs (l'URSSAF payée, par exemple). Elle reste dans le solde du compte mais sort des budgets. |
 | **Virement entre mes comptes** 🔁 | De l'argent déplacé entre deux de tes comptes : ni dépense ni revenu. **De** = d'où il part, **Vers** = où il arrive. |
 | **Catégorie** | Le type de dépense ou de revenu (Courses, Loyer, Salaire…). Chaque budget a sa liste, en grande partie commune. |
 | **Groupe** | Un regroupement de catégories (Logement, Alimentation, Transport…), pour lire les graphiques à deux niveaux. |
@@ -583,8 +593,10 @@ with tab_help:
 - **Les projets** (« Mariage », « Maison ») ne sont pas des étiquettes : on ne peut pas encore voir ce qu'un projet a rapporté
   et coûté.
 - **La synchronisation bancaire automatique** : les relevés se déposent à la main (CSV).
-- **Le relevé du compte pro** (Hello Bank) se lit, mais l'URSSAF que tu paies et les versements Stripe sont déjà dans le calcul
-  du bénéfice : les importer tels quels ferait un **doublon**. Revolut (Booth in Lyon) ne s'importe pas encore.
+- **Le relevé du compte pro** (Hello Bank) se lit. L'URSSAF que tu paies est déjà dans le calcul du bénéfice : passe-la en
+  **⛔ Ne pas compter** (une fois, avec « Pareil la prochaine fois »). Les versements **Stripe** du relevé sont ton vrai chiffre
+  d'affaires encaissé : range-les en BNC avec « Pareil la prochaine fois ». Ils ne font doublon que si tu utilises aussi la
+  synchro Stripe de la page Importer. Revolut (Booth in Lyon) ne s'importe pas encore.
 """
     )
     st.header("Bonnes habitudes")

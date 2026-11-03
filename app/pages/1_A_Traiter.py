@@ -35,6 +35,7 @@ from src.logic.inbox import (
     inbox_table,
     plan_inbox_changes,
     rule_updates,
+    transfer_chosen,
     visible_columns,
 )
 from src.services.db_reader import (
@@ -116,7 +117,10 @@ else:
     )
 
     table = inbox_table(rows, accounts, categories, suggestions)
-    shown = visible_columns(table, details)
+    editor_key = f"inbox_v{version}"
+    # La clé ne change pas quand on affiche les détails : ce qui est déjà modifié est conservé
+    edited_rows = (st.session_state.get(editor_key) or {}).get("edited_rows", {})
+    shown = visible_columns(table, details, transfer_chosen(edited_rows))
     all_account_labels = [account_label(a) for a in accounts]
     category_options = sorted({
         name for by_direction in categories.values() for names in by_direction.values() for name in names
@@ -138,7 +142,9 @@ else:
             COL_AMOUNT: st.column_config.NumberColumn(format="%.2f €"),
             COL_COUNTS_FOR: st.column_config.SelectboxColumn(
                 options=list(AFFECTATIONS.values()), required=True,
-                help="Le budget où cette ligne compte. Par défaut : celui du compte.",
+                help="Le budget où cette ligne compte. Par défaut : celui du compte. "
+                     "« Ne pas compter » : la ligne reste dans le solde mais sort des budgets "
+                     "(par exemple l'URSSAF, déjà calculée).",
             ),
             COL_CATEGORY: st.column_config.SelectboxColumn(options=category_options),
             COL_RULE: st.column_config.CheckboxColumn(
@@ -156,7 +162,7 @@ else:
                      "affichée à part dans le budget du foyer."
             ),
         },
-        key=f"inbox_v{version}_{int(details)}",
+        key=editor_key,
     )
 
     if st.button("✅ Enregistrer", type="primary", key="inbox_save"):

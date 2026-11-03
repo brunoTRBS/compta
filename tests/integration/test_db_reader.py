@@ -60,6 +60,14 @@ class TestReadTransactions:
             assert isinstance(result, pl.DataFrame)
             assert result.shape[0] == 1
 
+    def test_lines_marked_not_to_count_are_hidden_unless_everything_is_requested(self):
+        ignored = {**_TX_ROW, "id": "ignored", "category": "À ne pas compter"}
+        client = _chain_mock([_TX_ROW, ignored])
+        with patch("src.services.db_reader.get_supabase", return_value=client):
+            from src.services import db_reader
+            assert db_reader.read_transactions()["id"].to_list() == [_TX_ROW["id"]]
+            assert db_reader.read_transactions(include_transfers=True).shape[0] == 2
+
     def test_no_business_filter_reads_every_activity(self):
         client = _chain_mock([_TX_ROW])
         with patch("src.services.db_reader.get_supabase", return_value=client):

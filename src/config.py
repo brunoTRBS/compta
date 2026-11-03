@@ -23,6 +23,10 @@ JOINT_ACCOUNT_NAME = "Compte commun"
 # la carte de l'utilisatrice sur ce compte, et son nom tel qu'il apparaît dans
 # les libellés de virement.
 JOINT_OWN_CARD = "3935"
+
+# Catégorie réservée : une ligne qui la porte n'entre dans aucun budget (déjà comptée ailleurs :
+# par exemple l'URSSAF payée, dont le montant est calculé), mais reste dans le solde du compte.
+IGNORED_CATEGORY = "À ne pas compter"
 JOINT_OWN_NAME_PATTERNS = ("CHARLOTTE PARIS", "PARIS CHARLOTTE")
 
 # Virement mensuel reçu sur le compte commun → dépense dans le budget perso.
