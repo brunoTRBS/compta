@@ -84,10 +84,12 @@ class TestScopes:
         assert all(r["group_name"] == "Alimentation" for r in courses)
         assert len(missing) == 2 + 3 + 3   # Courses, Médical, Salaire
 
-    def test_pro_income_only_filled_on_pro(self):
-        missing = missing_rows([_cat("9", "phi_rising", "BNC", direction="income")])
-        assert missing == [{"business_id": "booth_in_lyon", "name": "BNC",
-                            "direction": "income", "group_name": None}]
+    def test_pro_income_stays_where_it_is(self):
+        """BNC (Phi Rising) et Évenement Privé (Booth) ne sont pas recopiés dans l'autre activité."""
+        assert missing_rows([
+            _cat("9", "phi_rising", "BNC", direction="income"),
+            _cat("8", "booth_in_lyon", "Évenement Privé", direction="income"),
+        ]) == []
 
 
 class TestOrderedNames:

@@ -164,12 +164,15 @@ def list_rows(categories: list[dict[str, Any]], direction: str) -> list[dict[str
 
 
 def missing_rows(categories: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Lignes à créer pour que chaque catégorie soit proposée partout où elle doit l'être
-    (toutes les activités, ou les activités pro pour un revenu pro), avec son groupe."""
+    """Lignes à créer pour que chaque catégorie soit proposée dans toutes les activités, avec son
+    groupe. Les revenus pro restent où ils sont : chacun fixe le taux URSSAF d'une activité
+    précise (BNC pour Phi Rising, Évenement Privé pour Booth…)."""
     existing = {(c["business_id"], c["name"], c["direction"]) for c in categories}
     groups = {(c["name"], c["direction"]): c.get("group_name") for c in categories if c.get("group_name")}
     to_create = []
     for name, direction in sorted({(c["name"], c["direction"]) for c in categories}):
+        if name in PRO_ONLY_CATEGORIES:
+            continue
         for scope in scopes_for(name):
             if (scope, name, direction) not in existing:
                 to_create.append({"business_id": scope, "name": name, "direction": direction,
