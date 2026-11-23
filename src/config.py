@@ -31,22 +31,29 @@ IGNORED_CATEGORY = "À ne pas compter"
 # Catégorie d'une rentrée qui rembourse une dépense avancée (vacances entre amis…) : elle réduit
 # les dépenses au lieu de compter comme un revenu.
 REIMBURSEMENT_CATEGORY = "Remboursement"
+# Catégorie des frais Stripe (dépense pro) : déduits du chiffre d'affaires.
+STRIPE_FEES_CATEGORY = "Frais Stripe"
 JOINT_OWN_NAME_PATTERNS = ("CHARLOTTE PARIS", "PARIS CHARLOTTE")
 
 # Virement mensuel reçu sur le compte commun → dépense dans le budget perso.
 # Le revenu correspondant est déjà compté dans le bénéfice Phi Rising.
 PARTICIPATION_LABEL = "Participation foyer (loyer + charges)"
-PARTICIPATION_CATEGORY = "Loyer"
+PARTICIPATION_CATEGORY = "Loyer & prêt"
 # Catégorie (rentrée du foyer) d'un virement reçu de sa part : la classer ainsi crée sa
 # dépense « Participation foyer » dans le budget perso.
 HOUSEHOLD_PARTICIPATION_CATEGORY = "Participation Charlotte"
 
 # Sorties du compte commun qui ne sont pas des dépenses communes : affichées à part
-HOUSEHOLD_NON_COMMON_CATEGORIES = ("Achats perso Bruno", "Épargne Bruno")
+HOUSEHOLD_NON_COMMON_CATEGORIES = ("Bruno (perso & épargne)",)
 # Au-delà de ce montant, une opération du foyer est proposée comme exceptionnelle
 # (hors budget courant), sauf si sa catégorie est par nature régulière.
 EXCEPTIONAL_THRESHOLD = 1000
-HOUSEHOLD_REGULAR_CATEGORIES = ("Salaire Bruno", "Participation Charlotte", "Prêt immobilier")
+HOUSEHOLD_REGULAR_CATEGORIES = ("Salaire Bruno", "Participation Charlotte", "Loyer & prêt")
+# Rentrées versées en avance : un salaire reçu à partir du NEXT_MONTH_FROM_DAY (ex : le 28 octobre)
+# paie le mois suivant (novembre) — il compte donc dans le budget du mois suivant. La date réelle
+# reste celle de la banque (solde, contrôle des comptes). Corrigeable ligne par ligne.
+NEXT_MONTH_CATEGORIES = ("Salaire Bruno",)
+NEXT_MONTH_FROM_DAY = 20
 # Cartes du compte commun, pour la répartition « par qui »
 JOINT_CARD_OWNERS = {JOINT_OWN_CARD: "Charlotte", "1295": "Bruno"}
 

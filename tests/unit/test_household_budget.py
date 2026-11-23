@@ -34,9 +34,9 @@ MONTH = _df(
     ("DATALYO SALAIRE 09/2026 DATALYO", 2614.12, "Salaire Bruno", False),
     ("PAIEMENT CB 0610 BEYNOST E LECLERC CARTE 1295 HIR0", -27.97, "Courses", False),
     ("PAIEMENT PSC 0910 BEYNOST E LECLERC CARTE 3935 HIR0", -43.06, "Courses", False),
-    ("ECH PRET CAP+IN 07329 222229 03", -828.98, "Prêt immobilier", False),
-    ("PAIEMENT CB 0810 LYON ROMERA JEAN LOUP CARTE 1295 HIR0", -75.0, "Achats perso Bruno", False),
-    ("VIR INST TARBES BRUNO CH3W", -800.0, "Épargne Bruno", False),
+    ("ECH PRET CAP+IN 07329 222229 03", -828.98, "Loyer & prêt", False),
+    ("PAIEMENT CB 0810 LYON ROMERA JEAN LOUP CARTE 1295 HIR0", -75.0, "Bruno (perso & épargne)", False),
+    ("VIR INST TARBES BRUNO CH3W", -800.0, "Bruno (perso & épargne)", False),
     ("VIR INST M OU MME TABERNERO RESTIT CAUTION", 1230.91, None, True),
 )
 

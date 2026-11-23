@@ -7,6 +7,7 @@ import polars as pl
 
 from src.config import (
     CA_THRESHOLDS,
+    STRIPE_FEES_CATEGORY,
     TVA_FRANCHISE_THRESHOLDS,
     URSSAF_RATES,
     URSSAF_RATES_BY_CATEGORY,
@@ -125,7 +126,7 @@ def compute_ytd_summary(
     expenses = abs(float(yearly.filter(pl.col("amount") < 0)["amount"].sum() or 0.0))
 
     stripe_fees_series = yearly.filter(
-        (pl.col("amount") < 0) & (pl.col("category") == "Stripe")
+        (pl.col("amount") < 0) & (pl.col("category") == STRIPE_FEES_CATEGORY)
     )["amount"]
     stripe_fees = abs(float(stripe_fees_series.sum() or 0.0))
     ca_for_urssaf = max(0.0, ca - stripe_fees)

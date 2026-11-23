@@ -105,24 +105,24 @@ class TestHouseholdOverview:
 
     def test_participation_counted_once_when_foyer_has_the_month(self):
         perso = pl.DataFrame({"date": [date(2026, 10, 1)] * 2, "amount": [-950.0, -30.0],
-                              "category": ["Loyer", "Courses"]})
-        foyer = self._foyer((-828.98, "Prêt immobilier", False), (-43.0, "Courses", False))
+                              "category": ["Loyer & prêt", "Courses"]})
+        foyer = self._foyer((-828.98, "Loyer & prêt", False), (-43.0, "Courses", False))
         total = spending_table(household_overview(perso, foyer), None, GROUPS)
         by_cat = {r["category"]: r["total"] for r in total.to_dicts()}
-        assert "Loyer" not in by_cat                     # remplacé par les vraies dépenses du foyer
-        assert by_cat["Prêt immobilier"] == 828.98
+        # la participation perso (950) est remplacée par les vraies dépenses du foyer (le prêt)
+        assert by_cat["Loyer & prêt"] == 828.98
         assert by_cat["Courses"] == 73.0                 # perso + foyer additionnés
 
     def test_participation_kept_for_months_without_foyer_data(self):
         """Avant l'import du compte commun, le loyer perso est la seule trace du logement."""
-        perso = pl.DataFrame({"date": [date(2026, 5, 1)], "amount": [-950.0], "category": ["Loyer"]})
+        perso = pl.DataFrame({"date": [date(2026, 5, 1)], "amount": [-950.0], "category": ["Loyer & prêt"]})
         foyer = self._foyer((-43.0, "Courses", False))   # octobre seulement
-        assert "Loyer" in household_overview(perso, foyer)["category"].to_list()
+        assert "Loyer & prêt" in household_overview(perso, foyer)["category"].to_list()
 
     def test_bruno_personal_purchases_exceptional_and_income_are_excluded(self):
         perso = pl.DataFrame({"date": [date(2026, 10, 1)], "amount": [-10.0], "category": ["Courses"]})
         foyer = self._foyer(
-            (-75.0, "Achats perso Bruno", False),
+            (-75.0, "Bruno (perso & épargne)", False),
             (-26000.0, "Divers", True),
             (2614.12, "Salaire Bruno", False),
         )

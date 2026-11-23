@@ -87,7 +87,7 @@ Le compte propose un budget au départ ; **tu peux toujours le changer ligne par
     st.markdown(
         """
 - 👤 **Moi** : **ton** argent. Tes revenus comptent le **bénéfice de Phi Rising**, les virements reçus de
-  Booth in Lyon et les retraits du Livret. Ta **part du foyer** y est une dépense (« Loyer »).
+  Booth in Lyon et les retraits du Livret. Ta **part du foyer** y est une dépense (« Loyer & prêt »).
 - 🏠 **Notre foyer** : le compte commun. Ce que Bruno et toi y mettez, et tout ce qui en sort (prêt, courses,
   assurances…).
 - 💼 **Phi Rising** et 📸 **Booth in Lyon** : tes deux activités, avec chiffre d'affaires, URSSAF, dépenses et bénéfice.
@@ -104,8 +104,7 @@ Une ligne ne compte que dans **un seul** budget. Un achat perso payé avec la ca
    choisis *Compte perso (Boursobank)*. Elle s'en souviendra. Clique sur **Importer**.
 2. Même chose avec le CSV du **Crédit Mutuel** (garde le nom de fichier d'origine : c'est le numéro du compte) et celui de **Hello Bank**.
 3. **📥 À classer** → passe les lignes en revue, puis **Enregistrer**.
-4. **⚙️ Paramètres → Catégories → Remise en ordre** → aligne tes anciennes catégories sur la liste commune.
-5. **👤 Mon budget → Vue mensuelle** et **🏠 Budget du foyer** : tes chiffres du mois.
+4. **👤 Mon budget → Vue mensuelle** et **🏠 Budget du foyer** : tes chiffres du mois.
 """
     )
 
@@ -308,13 +307,13 @@ with tab_pages:
         "⚙️ Paramètres",
         "Régler les catégories, sauvegarder, vérifier les connexions.",
         [
-            "**Catégories** : Liste (une case par budget), Remise en ordre, Renommer / fusionner",
+            "**Catégories** : Liste (la même pour tous les budgets), Renommer / fusionner",
             "**Sauvegarde** : un CSV de toutes tes opérations",
             "**Statut des connexions** et **Cache**",
         ],
         [
-            "coche les budgets où une catégorie est proposée ; change son groupe",
-            "applique la **Remise en ordre** (Médical → Santé…) en un clic",
+            "change le groupe d'une catégorie, ou retire-la de la liste",
+            "ajoute une catégorie : elle est proposée dans tous les budgets",
             "télécharge une **sauvegarde** avant un gros changement",
         ],
         "Tu fusionnes « Repas » dans « Repas du midi » : les 84 opérations et les règles concernées sont mises à jour d'un coup.",
@@ -381,9 +380,9 @@ with tab_scenarios:
         "Les paiements « CARTE 1295 » sont ceux de Bruno sur le compte commun.",
         [
             "Rien à faire : ils comptent pour 🏠 Notre foyer, comme tout le reste du compte commun.",
-            "Si Bruno a fait un achat perso, mets-le dans la catégorie **Achats perso Bruno** ; son virement vers son épargne va dans **Épargne Bruno**.",
+            "Si Bruno a fait un achat perso, ou un virement vers son épargne, mets-le dans la catégorie **Bruno (perso & épargne)**.",
         ],
-        "Ces deux catégories sont affichées **à part** des dépenses communes dans Budget du foyer.",
+        "Cette catégorie est affichée **à part** des dépenses communes dans Budget du foyer.",
     )
 
     st.subheader("Les virements")
@@ -493,14 +492,14 @@ with tab_scenarios:
         "Les lignes quittent ton budget perso. Si une catégorie n'existe pas dans le foyer pour certaines, l'app te le dit et ne touche pas à celles-là.",
     )
     _scenario(
-        "🧹 Aligner tes anciennes catégories sur la liste commune",
-        "Ton historique contient « Médical », « Repas », « Restau / Soirées »…",
+        "🧹 Réunir deux catégories",
+        "Tu trouves que « Voyages » et « Sorties & loisirs » font doublon pour toi.",
         [
-            "**⚙️ Paramètres → Catégories → Remise en ordre**.",
-            "Décoche les renommages que tu ne veux pas ; vérifie le nombre d'opérations concernées.",
-            "Clique sur **Appliquer**. Fais d'abord une **sauvegarde** (Paramètres → Sauvegarde).",
+            "Fais d'abord une **sauvegarde** (Paramètres → Sauvegarde).",
+            "**⚙️ Paramètres → Catégories → Renommer / fusionner** : choisis « Voyages », tape « Sorties & loisirs ».",
+            "Vérifie le nombre d'opérations concernées, puis clique sur **Renommer / fusionner**.",
         ],
-        "Toutes les opérations et les règles concernées sont mises à jour d'un coup : « Médical » devient « Santé » partout. Les catégories protégées (Épargne, BNC, BIC, ND, Évenement Privé, Stripe) ne sont jamais renommées.",
+        "Toutes les opérations et les règles concernées sont mises à jour d'un coup, dans tous les budgets. Les catégories protégées (Épargne, revenus pro, Frais Stripe, catégories du foyer) ne sont jamais renommées.",
     )
     _scenario(
         "🧭 Une règle range mal certaines opérations",

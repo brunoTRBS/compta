@@ -82,7 +82,7 @@ class TestComputeYtdSummary:
             "label": ["Coaching A", "Coaching B", "frais stripe"],
             "source": ["manual", "manual", "manual"],
             "business_id": ["phi_rising", "phi_rising", "phi_rising"],
-            "category": ["BNC", "BNC", "Stripe"],
+            "category": ["BNC", "BNC", "Frais Stripe"],
             "is_income": [True, True, False],
         })
         summary = compute_ytd_summary(df, BusinessId.PHI_RISING, year=2024)

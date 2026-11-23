@@ -13,6 +13,7 @@ import polars as pl
 
 from src.config import (
     CA_THRESHOLDS,
+    STRIPE_FEES_CATEGORY,
     TVA_FRANCHISE_THRESHOLDS,
     URSSAF_RATES_BY_CATEGORY,
     BusinessId,
@@ -20,7 +21,7 @@ from src.config import (
 from src.logic.revenue import _MONTH_LABELS, compute_ytd_summary
 
 # Catégorie des frais Stripe : déduits du CA BNC avant le calcul de l'URSSAF (voir revenue.py)
-STRIPE_CATEGORY = "Stripe"
+STRIPE_CATEGORY = STRIPE_FEES_CATEGORY
 CHARGES_CATEGORY = "Charges"
 
 _FORECAST_MONTHS = 12

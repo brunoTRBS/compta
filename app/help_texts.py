@@ -146,6 +146,10 @@ qui en sort. Il se remplit tout seul depuis le relevé du commun.
 - **Qui met quoi** / **Qui a payé** : les rentrées par origine, les dépenses par carte.
 - **Opérations du mois** : pour corriger une ligne.
 
+Le **salaire de Bruno** reçu en fin de mois (le 28 octobre, par exemple) paie le mois suivant : il
+compte donc dans le budget de novembre, pas d'octobre. Il y est rangé tout seul ; sa date et le
+solde du compte restent ceux de la banque.
+
 Tout ce qui vient du compte commun compte ici, sauf ce que tu as passé en **👤 Moi** dans À classer
 (un achat perso, par exemple).
 """,
@@ -153,6 +157,10 @@ Tout ce qui vient du compte commun compte ici, sauf ce que tu as passé en **�
 **Corriger les opérations du mois.** Modifie un libellé ou une catégorie, ou coche
 **Ne pas compter dans le mois** pour sortir une ligne du budget courant sans la supprimer (le solde du compte
 reste juste).
+
+**Compte pour le mois suivant** : cochée toute seule pour le salaire de Bruno reçu en fin de mois.
+Coche-la pour une autre rentrée versée en avance, ou décoche-la si le salaire doit rester dans son
+mois : la ligne change de mois, sa date ne bouge pas.
 
 Pour déplacer une ligne vers un autre budget, utilise la page **Transactions** (colonne Budget).
 """,
@@ -232,36 +240,33 @@ Pour un compte importé par relevé, c'est inutile : le solde est noté à chaqu
 """,
     # ------------------------------------------------------------------ paramètres
     "settings": """
-**Réglages de l'app** : les catégories (liste commune, remise en ordre, renommage), une sauvegarde
+**Réglages de l'app** : les catégories (liste unique, renommage), une sauvegarde
 de tes opérations, l'état des connexions et le cache.
 """,
     "settings_categories": """
-**Une liste de catégories commune** à Perso, Foyer et activités pro, pour pouvoir les comparer.
-Chaque catégorie est rangée dans un **groupe** (Logement, Alimentation…) : les graphiques montrent
-l'essentiel par groupe et le détail par catégorie.
+**Une seule liste de catégories** pour Moi, le foyer et les activités pro : chaque catégorie est
+proposée partout, tu choisis. Seuls les revenus pro (BNC, BIC, ND, Évenement Privé) restent
+réservés aux activités pro, car ils fixent le taux URSSAF.
 
-Trois onglets : **Liste** (qui est proposée où), **Remise en ordre** (aligner l'historique) et
-**Renommer / fusionner**.
+Chaque catégorie est rangée dans un **groupe** (Logement, Alimentation…) : les menus listent les
+catégories groupe par groupe, les graphiques montrent l'essentiel par groupe.
+
+Deux onglets : **Liste** et **Renommer / fusionner**.
 """,
     "settings_liste": """
-**Une ligne par catégorie**, une case par budget : coche les budgets où elle est proposée. Le groupe
-se change dans la liste déroulante.
+**Une ligne par catégorie.** Change son groupe dans la liste déroulante, ou coche **Supprimer**
+pour la retirer de la liste (les opérations déjà classées gardent leur catégorie).
 
-Décocher ne touche pas aux opérations déjà classées. Pour **changer un nom**, utilise l'onglet
-« Renommer / fusionner ». Le formulaire du bas crée une nouvelle catégorie.
-""",
-    "settings_cleanup": """
-**Remettre ton historique en ordre** : des renommages proposés (Médical → Santé, Repas → Repas du
-midi…) avec le nombre d'opérations concernées. Décoche ceux que tu ne veux pas, puis **Appliquer**.
-
-Toutes les opérations, règles concernées sont mises à jour d'un coup.
+Pour **changer un nom** ou réunir deux catégories, utilise l'onglet « Renommer / fusionner ». Le
+formulaire du bas crée une nouvelle catégorie, proposée dans tous les budgets.
 """,
     "settings_rename": """
 **Renommer une catégorie** pour tout l'historique. Si le nouveau nom **existe déjà**, les deux
 catégories sont **fusionnées**.
 
-Épargne, BNC, BIC, ND, Évenement Privé et Stripe sont protégées : des calculs en dépendent
-(ligne Épargne, taux URSSAF, frais Stripe).
+Certaines catégories sont protégées car des calculs en dépendent : Épargne, les revenus pro,
+Frais Stripe, Loyer & prêt, Participation Charlotte, Salaire Bruno, Bruno (perso & épargne) et
+Remboursement.
 """,
     "settings_sauvegarde": """
 **Une copie de toutes tes opérations** en CSV. À faire avant un gros changement (recatégorisation,

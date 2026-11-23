@@ -1,23 +1,35 @@
-"""Catégories partagées entre les budgets (Perso, Foyer, activités pro).
+"""Catégories : une seule liste pour tous les budgets (Moi, Foyer, activités pro).
 
-Une catégorie est une ligne (activité, nom, sens) de la table categories ; « partagée »
-signifie que le même nom existe pour plusieurs activités, ce qui permet de comparer le
-perso et le foyer. Chaque catégorie appartient à un groupe (Logement, Alimentation…)
-pour lire les graphiques à deux niveaux : le groupe pour l'essentiel, la catégorie
-pour le détail.
+Une catégorie est une ligne (activité, nom, sens) de la table categories. Chaque nom existe
+pour toutes les activités, sauf les revenus pro (BNC, BIC, ND, Évenement Privé) qui fixent le
+taux URSSAF et restent sur les activités pro. Chaque catégorie appartient à un groupe
+(Logement, Alimentation…) : les graphiques montrent l'essentiel par groupe, le détail par
+catégorie, et les menus listent les catégories groupe par groupe.
 
 Renommer une catégorie vers un nom qui existe déjà la fusionne avec celui-ci.
 """
 
 from typing import Any
 
-# Catégories dont dépendent des calculs : on ne les renomme pas et on ne les fusionne
-# pas ailleurs (Épargne → ligne Épargne du budget perso ; BNC/BIC/ND/Évenement Privé →
-# taux URSSAF ; Stripe → frais Stripe déduits du CA).
-PROTECTED_CATEGORIES = frozenset({"Épargne", "BNC", "BIC", "ND", "Évenement Privé", "Stripe"})
+from src.config import (
+    HOUSEHOLD_NON_COMMON_CATEGORIES,
+    HOUSEHOLD_PARTICIPATION_CATEGORY,
+    PARTICIPATION_CATEGORY,
+    REIMBURSEMENT_CATEGORY,
+    STRIPE_FEES_CATEGORY,
+)
 
-# Activités concernées par la remise en ordre proposée (les pros gardent leurs catégories)
-SHARED_SCOPES = ("personal", "household")
+# Revenus pro : proposés seulement aux activités pro (taux URSSAF)
+PRO_ONLY_CATEGORIES = frozenset({"BNC", "BIC", "ND", "Évenement Privé"})
+
+# Catégories dont dépendent des calculs : on ne les renomme pas et on ne les fusionne pas
+# ailleurs, ni ne les supprime (Épargne → ligne Épargne du budget perso ; revenus pro → taux
+# URSSAF ; frais Stripe → déduits du CA ; participation, Bruno, salaire, remboursement → budget
+# du foyer et vue d'ensemble).
+PROTECTED_CATEGORIES = frozenset({
+    "Épargne", STRIPE_FEES_CATEGORY, PARTICIPATION_CATEGORY, HOUSEHOLD_PARTICIPATION_CATEGORY,
+    REIMBURSEMENT_CATEGORY, "Salaire Bruno", *HOUSEHOLD_NON_COMMON_CATEGORIES, *PRO_ONLY_CATEGORIES,
+})
 
 SCOPE_LABELS: dict[str, str] = {
     "personal": "Moi",
@@ -25,6 +37,8 @@ SCOPE_LABELS: dict[str, str] = {
     "phi_rising": "Phi Rising",
     "booth_in_lyon": "Booth in Lyon",
 }
+ALL_SCOPES: tuple[str, ...] = tuple(SCOPE_LABELS)
+PRO_SCOPES: tuple[str, ...] = ("phi_rising", "booth_in_lyon")
 
 # Ordre d'affichage des groupes
 GROUPS: tuple[str, ...] = (
@@ -35,34 +49,38 @@ GROUPS: tuple[str, ...] = (
     "Santé",
     "Vie courante",
     "Épargne",
+    "Activité pro",
     "Hors dépenses communes",
     "Revenus",
-    "Activité pro",
 )
 NO_GROUP = "Sans groupe"
 
-# Renommages proposés pour l'historique perso et foyer : (ancien nom, nouveau nom)
-SUGGESTED_RENAMES: tuple[tuple[str, str], ...] = (
-    ("Médical", "Santé"),
-    ("Restau / Soirées", "Restaurants & bars"),
-    ("Autres Loisirs", "Sorties & loisirs"),
-    ("Voyage", "Voyages"),
-    ("Repas", "Repas du midi"),
-    ("Autres Obligatoire", "Divers"),
-    ("Epargne", "Épargne"),
-)
 
-# Groupe des catégories cibles de la remise en ordre (une catégorie créée par un
-# renommage reçoit ainsi son groupe tout de suite)
-DEFAULT_GROUPS: dict[str, str] = {
-    "Santé": "Santé",
-    "Restaurants & bars": "Alimentation",
-    "Sorties & loisirs": "Loisirs",
-    "Voyages": "Loisirs",
-    "Repas du midi": "Alimentation",
-    "Divers": "Vie courante",
-    "Épargne": "Épargne",
-}
+def scopes_for(name: str) -> tuple[str, ...]:
+    """Les activités où une catégorie est proposée : toutes, sauf les revenus pro."""
+    return PRO_SCOPES if name in PRO_ONLY_CATEGORIES else ALL_SCOPES
+
+
+def _group_order(group: str | None) -> int:
+    return GROUPS.index(group) if group in GROUPS else len(GROUPS)
+
+
+def ordered_names(categories: list[dict[str, Any]], direction: str | None = None) -> list[str]:
+    """Noms de catégories pour un menu : dépenses puis rentrées, groupe par groupe (ordre GROUPS),
+    puis par nom. Chaque nom n'apparaît qu'une fois.
+
+    Args:
+        categories: lignes de la table categories (name, direction, group_name).
+        direction: 'expense' ou 'income' pour ne garder qu'un sens ; None pour les deux.
+    """
+    seen: dict[str, tuple[int, int, str]] = {}
+    for cat in categories:
+        if direction is not None and cat["direction"] != direction:
+            continue
+        key = (0 if cat["direction"] == "expense" else 1, _group_order(cat.get("group_name")),
+               cat["name"].lower())
+        seen[cat["name"]] = min(seen.get(cat["name"], key), key)
+    return sorted(seen, key=seen.__getitem__)
 
 
 def resolve_category(
@@ -98,7 +116,7 @@ def validate_rename(old: str, new: str) -> str | None:
     if old in PROTECTED_CATEGORIES:
         return (
             f"« {old} » ne peut pas être renommée ni fusionnée : des calculs en dépendent "
-            "(ligne Épargne, taux URSSAF, frais Stripe)."
+            "(ligne Épargne, taux URSSAF, frais Stripe, budget du foyer)."
         )
     return None
 
@@ -127,8 +145,8 @@ def plan_category_rows(
     return to_rename, to_delete
 
 
-def matrix_rows(categories: list[dict[str, Any]], direction: str) -> list[dict[str, Any]]:
-    """Une ligne par nom de catégorie : groupe + présence dans chaque activité.
+def list_rows(categories: list[dict[str, Any]], direction: str) -> list[dict[str, Any]]:
+    """Une ligne par nom de catégorie d'un sens : {name, group, pro_only}.
 
     Trié par groupe (ordre GROUPS) puis par nom.
     """
@@ -138,55 +156,64 @@ def matrix_rows(categories: list[dict[str, Any]], direction: str) -> list[dict[s
             continue
         row = by_name.setdefault(
             cat["name"],
-            {"name": cat["name"], "group": cat.get("group_name") or NO_GROUP,
-             **{scope: False for scope in SCOPE_LABELS}},
+            {"name": cat["name"], "group": NO_GROUP, "pro_only": cat["name"] in PRO_ONLY_CATEGORIES},
         )
-        if cat["business_id"] in SCOPE_LABELS:
-            row[cat["business_id"]] = True
         if cat.get("group_name"):
             row["group"] = cat["group_name"]
-
-    def _order(row: dict[str, Any]) -> tuple[int, str]:
-        group = row["group"]
-        return (GROUPS.index(group) if group in GROUPS else len(GROUPS), row["name"].lower())
-
-    return sorted(by_name.values(), key=_order)
+    return sorted(by_name.values(), key=lambda r: (_group_order(r["group"]), r["name"].lower()))
 
 
-def diff_matrix(
+def missing_rows(categories: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Lignes à créer pour que chaque catégorie soit proposée partout où elle doit l'être
+    (toutes les activités, ou les activités pro pour un revenu pro), avec son groupe."""
+    existing = {(c["business_id"], c["name"], c["direction"]) for c in categories}
+    groups = {(c["name"], c["direction"]): c.get("group_name") for c in categories if c.get("group_name")}
+    to_create = []
+    for name, direction in sorted({(c["name"], c["direction"]) for c in categories}):
+        for scope in scopes_for(name):
+            if (scope, name, direction) not in existing:
+                to_create.append({"business_id": scope, "name": name, "direction": direction,
+                                  "group_name": groups.get((name, direction))})
+    return to_create
+
+
+def new_category_rows(name: str, direction: str, group: str | None) -> list[dict[str, Any]]:
+    """Lignes à créer pour une nouvelle catégorie : une par activité concernée."""
+    return [{"business_id": scope, "name": name, "direction": direction, "group_name": group}
+            for scope in scopes_for(name)]
+
+
+def diff_list(
     current: list[dict[str, Any]],
     edited: list[dict[str, Any]],
     direction: str,
-) -> tuple[list[dict[str, Any]], list[str], dict[str, str]]:
+) -> tuple[dict[str, str | None], list[str], list[str]]:
     """Différences entre la liste actuelle et la liste modifiée à l'écran.
 
     Args:
         current: lignes de la table categories (id, business_id, name, direction, group_name).
-        edited: lignes de matrix_rows après modification.
+        edited: lignes {name, group, delete} d'un sens.
         direction: 'expense' ou 'income' (la liste affichée).
 
     Returns:
-        (à_créer, ids_à_supprimer, changements_de_groupe {nom: groupe})
+        (changements_de_groupe {nom: groupe ou None}, ids_à_supprimer, erreurs) — une catégorie
+        protégée n'est pas supprimée.
     """
-    existing = {
-        (c["name"], c["business_id"]): c for c in current if c["direction"] == direction
+    current_groups = {
+        c["name"]: c.get("group_name") or NO_GROUP for c in current if c["direction"] == direction
     }
-    current_groups = {c["name"]: c.get("group_name") or NO_GROUP for c in current if c["direction"] == direction}
-
-    to_create: list[dict[str, Any]] = []
+    group_changes: dict[str, str | None] = {}
     to_delete: list[str] = []
-    group_changes: dict[str, str] = {}
+    errors: list[str] = []
     for row in edited:
-        group = row["group"] if row["group"] != NO_GROUP else None
+        if row.get("delete"):
+            if row["name"] in PROTECTED_CATEGORIES:
+                errors.append(f"« {row['name']} » ne peut pas être supprimée : des calculs en dépendent.")
+                continue
+            to_delete.extend(
+                c["id"] for c in current if c["name"] == row["name"] and c["direction"] == direction
+            )
+            continue
         if row["group"] != current_groups.get(row["name"], NO_GROUP):
-            group_changes[row["name"]] = row["group"]
-        for scope in SCOPE_LABELS:
-            exists = (row["name"], scope) in existing
-            if row[scope] and not exists:
-                to_create.append({
-                    "business_id": scope, "name": row["name"],
-                    "direction": direction, "group_name": group,
-                })
-            elif not row[scope] and exists:
-                to_delete.append(existing[(row["name"], scope)]["id"])
-    return to_create, to_delete, group_changes
+            group_changes[row["name"]] = None if row["group"] == NO_GROUP else row["group"]
+    return group_changes, to_delete, errors

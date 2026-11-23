@@ -91,7 +91,7 @@ def test_average_monthly_expenses_uses_last_complete_months():
         "date": [date(2026, 7, 5), date(2026, 8, 5), date(2026, 9, 5), date(2026, 9, 6),
                  date(2026, 6, 5), date(2026, 10, 2)],
         "amount": [-30.0, -60.0, -90.0, -20.0, -999.0, -500.0],
-        "category": ["Logiciels", "Logiciels", "Logiciels", "Stripe", "Logiciels", "Logiciels"],
+        "category": ["Logiciels", "Logiciels", "Logiciels", "Frais Stripe", "Logiciels", "Logiciels"],
         "is_transfer": [False, False, False, False, False, False],
     })
     # Juil + Août + Sept (hors Stripe) = 180 → 60 par mois ; juin trop ancien, octobre en cours

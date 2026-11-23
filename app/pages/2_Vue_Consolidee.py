@@ -1,6 +1,7 @@
 """Page Vue consolidée — flux des 3 activités + détail par compte réel."""
 
-from datetime import date
+import calendar
+from datetime import date, timedelta
 
 import plotly.express as px
 import polars as pl
@@ -10,6 +11,7 @@ from app.components.auth import require_auth
 from app.components.help import page_title
 from src.config import PERSO_OPENING_BALANCE_YEAR, BusinessId
 from src.logic.budget import compute_budget_summary
+from src.logic.budget_month import by_budget_month
 from src.logic.consolidated import flows_per_account, pair_transfers
 from src.logic.household_budget import regular_operations
 from src.logic.revenue import _MONTH_LABELS, aggregate_monthly_from_df
@@ -52,13 +54,24 @@ st.subheader(f"Résumé — {period_label}")
 
 summaries: dict[str, dict] = {}
 for label, biz_id in _BUSINESS_LABELS.items():
+    is_household = biz_id == str(BusinessId.HOUSEHOLD)
     try:
-        df_month = read_transactions(business_id=biz_id, year=year, month=selected_month)
+        if is_household:
+            # Le salaire reçu fin du mois précédent compte pour ce mois-ci : on lit aussi le mois
+            # précédent, puis on range chaque opération dans son mois de rattachement.
+            month_start = date(year, selected_month, 1)
+            df_month = read_transactions(
+                business_id=biz_id,
+                date_from=(month_start - timedelta(days=1)).replace(day=1),
+                date_to=date(year, selected_month, calendar.monthrange(year, selected_month)[1]),
+            )
+        else:
+            df_month = read_transactions(business_id=biz_id, year=year, month=selected_month)
     except Exception as exc:
         st.error(f"Impossible de charger les transactions ({label}) : {exc}")
         df_month = pl.DataFrame()
-    if biz_id == str(BusinessId.HOUSEHOLD):
-        df_month = regular_operations(df_month)  # hors apport, caution…
+    if is_household and not df_month.is_empty():
+        df_month = by_budget_month(regular_operations(df_month))  # hors apport, caution…
     summaries[label] = compute_budget_summary(df_month, year, selected_month)
 
 cols = st.columns(len(_BUSINESS_LABELS) + 1)
@@ -91,14 +104,21 @@ st.subheader(f"Évolution — {year}")
 
 monthly_frames = []
 for label, biz_id in _BUSINESS_LABELS.items():
+    is_household = biz_id == str(BusinessId.HOUSEHOLD)
     try:
-        df_year = read_transactions(business_id=biz_id, year=year)
+        if is_household:
+            # Avec décembre précédent : son salaire de fin de mois compte pour janvier
+            df_year = read_transactions(
+                business_id=biz_id, date_from=date(year - 1, 12, 1), date_to=date(year, 12, 31),
+            )
+        else:
+            df_year = read_transactions(business_id=biz_id, year=year)
     except Exception:
         continue
     if df_year.is_empty():
         continue
-    if biz_id == str(BusinessId.HOUSEHOLD):
-        df_year = regular_operations(df_year)
+    if is_household:
+        df_year = by_budget_month(regular_operations(df_year)).filter(pl.col("date").dt.year() == year)
         if df_year.is_empty():
             continue
     monthly = aggregate_monthly_from_df(df_year).with_columns(pl.lit(label).alias("activité"))

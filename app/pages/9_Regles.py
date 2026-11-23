@@ -6,6 +6,7 @@ import streamlit as st
 from app.components.auth import require_auth
 from app.components.help import page_title, section_title
 from src.config import IGNORED_CATEGORY
+from src.logic.categories import ordered_names
 from src.logic.inbox import USER_RULE_PRIORITY, build_rule, inbox_rows, rule_updates
 from src.logic.rules import (
     BUDGET_LABELS,
@@ -48,7 +49,7 @@ except Exception as exc:
     st.error(f"Impossible de charger les règles : {exc}")
     st.stop()
 
-category_names = sorted(categories_df["name"].unique().to_list()) if not categories_df.is_empty() else []
+category_names = ordered_names(categories_df.to_dicts()) if not categories_df.is_empty() else []
 category_names = [*category_names, IGNORED_CATEGORY]  # « À ne pas compter » : règle qui sort une ligne des budgets
 transactions = transactions_df.to_dicts() if not transactions_df.is_empty() else []
 stats = rule_stats(rules, transactions)

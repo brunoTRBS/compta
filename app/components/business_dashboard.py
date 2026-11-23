@@ -13,6 +13,7 @@ from app.components.simulator_section import render_simulator
 from app.components.transaction_table import render_editable_transactions
 from app.components.transfer_section import render_transfer_section
 from src.config import BusinessId
+from src.logic.categories import ordered_names
 from src.logic.categorizer import apply_rules, categorization_stats, get_pending_categorization
 from src.logic.revenue import (
     _MONTH_LABELS,
@@ -309,11 +310,10 @@ def _render_transactions(business_id: BusinessId) -> None:
         return
 
     cat_df = read_categories(business_id=str(business_id))
+    _cat_rows = cat_df.to_dicts() if not cat_df.is_empty() else []
     categories_by_direction = {
-        "income": sorted(cat_df.filter(pl.col("direction") == "income")["name"].to_list())
-        if not cat_df.is_empty() else [],
-        "expense": sorted(cat_df.filter(pl.col("direction") == "expense")["name"].to_list())
-        if not cat_df.is_empty() else [],
+        "income": ordered_names(_cat_rows, "income"),
+        "expense": ordered_names(_cat_rows, "expense"),
     }
 
     accounts_df = read_accounts(owner=str(business_id))

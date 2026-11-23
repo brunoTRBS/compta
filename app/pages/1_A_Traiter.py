@@ -10,6 +10,7 @@ from app.components.auth import require_auth
 from app.components.help import page_title
 from app.components.reconciliation_section import render_reconciliation_section
 from src.config import BusinessId
+from src.logic.categories import ordered_names
 from src.logic.household import missing_participations
 from src.logic.household_budget import retro_classify
 from src.logic.import_pipeline import match_manual_entries
@@ -150,9 +151,8 @@ else:
     edited_rows = (st.session_state.get(editor_key) or {}).get("edited_rows", {})
     shown = visible_columns(table, details, transfer_chosen(edited_rows))
     all_account_labels = [account_label(a) for a in accounts]
-    category_options = sorted({
-        name for by_direction in categories.values() for names in by_direction.values() for name in names
-    })
+    # Liste unique, rangée par groupe (dépenses puis rentrées)
+    category_options = ordered_names(categories_df.to_dicts() if not categories_df.is_empty() else [])
     always_locked = [
         "id", COL_REASON, COL_DATE, COL_ACCOUNT, COL_AMOUNT, COL_SUGGESTED, COL_BANK_LABEL,
         COL_BANK_CATEGORY,

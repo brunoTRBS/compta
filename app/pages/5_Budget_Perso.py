@@ -22,6 +22,7 @@ from src.logic.budget import (
     compute_budget_summary,
     compute_cumulative_balance,
 )
+from src.logic.categories import ordered_names
 from src.logic.categorizer import apply_rules, categorization_stats, get_pending_categorization
 from src.logic.consolidated import personal_income_from_transfers, personal_savings_transfers
 from src.logic.revenue import (
@@ -94,11 +95,10 @@ with tab_tx:
     }
 
     cat_df = read_categories(business_id=str(BusinessId.PERSONAL))
+    _cat_rows = cat_df.to_dicts() if not cat_df.is_empty() else []
     tx_categories_by_direction = {
-        "income": sorted(cat_df.filter(pl.col("direction") == "income")["name"].to_list())
-        if not cat_df.is_empty() else [],
-        "expense": sorted(cat_df.filter(pl.col("direction") == "expense")["name"].to_list())
-        if not cat_df.is_empty() else [],
+        "income": ordered_names(_cat_rows, "income"),
+        "expense": ordered_names(_cat_rows, "expense"),
     }
 
     if not tx_df.is_empty():

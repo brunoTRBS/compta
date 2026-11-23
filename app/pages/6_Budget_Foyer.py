@@ -10,7 +10,14 @@ import streamlit as st
 from app.components.auth import require_auth
 from app.components.help import page_title, section_title
 from app.components.breakdown_section import render_spending_breakdown
-from src.config import HOUSEHOLD_NON_COMMON_CATEGORIES, JOINT_ACCOUNT_NAME, BusinessId
+from src.config import (
+    HOUSEHOLD_NON_COMMON_CATEGORIES,
+    JOINT_ACCOUNT_NAME,
+    NEXT_MONTH_FROM_DAY,
+    BusinessId,
+)
+from src.logic.categories import ordered_names
+from src.logic.budget_month import add_budget_month, by_budget_month, in_budget_month
 from src.logic.household_budget import (
     common_expenses,
     contributions,
@@ -54,6 +61,10 @@ if household_df.is_empty():
     st.info("Aucune opération du compte commun pour l'instant : importe un relevé depuis la page Importer.")
     st.stop()
 
+# Chaque opération compte dans le mois de sa date, sauf le salaire reçu en fin de mois qui paie le
+# mois suivant (voir src/logic/budget_month.py). La colonne date reste la date réelle.
+household_df = add_budget_month(household_df)
+
 n_uncategorized = household_df.filter(pl.col("category").is_null()).height
 if n_uncategorized:
     st.warning(f"{n_uncategorized} opération(s) du foyer pas encore classée(s).")
@@ -63,7 +74,7 @@ if n_uncategorized:
 # Période
 # ---------------------------------------------------------------------------
 today = date.today()
-years = sorted({d.year for d in household_df["date"].to_list()} | {today.year}, reverse=True)
+years = sorted({d.year for d in household_df["budget_date"].to_list()} | {today.year}, reverse=True)
 col_y, col_m = st.columns(2)
 year = col_y.selectbox("Année", years, key="foyer_year")
 month_labels = [_MONTH_LABELS[m] for m in range(1, 13)]
@@ -74,7 +85,7 @@ month = month_labels.index(
 month_start = date(year, month, 1)
 month_end = date(year, month, calendar.monthrange(year, month)[1])
 regular = regular_operations(household_df)
-month_df = regular.filter(pl.col("date").is_between(month_start, month_end))
+month_df = in_budget_month(regular, year, month)
 
 # ---------------------------------------------------------------------------
 # Résumé du mois
@@ -132,7 +143,7 @@ with col_out:
 
 section_title("Où part l'argent du foyer", "repartition", "markdown")
 prev_end = month_start - timedelta(days=1)
-prev_month_df = regular.filter(pl.col("date").is_between(prev_end.replace(day=1), prev_end))
+prev_month_df = in_budget_month(regular, prev_end.year, prev_end.month)
 render_spending_breakdown(
     common_expenses(month_df), common_expenses(prev_month_df), key="foyer_breakdown",
     empty_message="Aucune dépense commune ce mois-ci.",
@@ -144,7 +155,7 @@ st.divider()
 # Évolution
 # ---------------------------------------------------------------------------
 st.subheader("Évolution")
-year_df = regular.filter(pl.col("date").dt.year() == year)
+year_df = by_budget_month(regular).filter(pl.col("date").dt.year() == year)
 if year_df.is_empty():
     st.caption("Aucune opération sur l'année.")
 else:
@@ -181,14 +192,15 @@ st.divider()
 # ---------------------------------------------------------------------------
 # Opérations du mois (corrections)
 # ---------------------------------------------------------------------------
-month_all_df = household_df.filter(pl.col("date").is_between(month_start, month_end)).sort(
-    "date", descending=True
-)
+month_all_df = in_budget_month(household_df, year, month).sort("date", descending=True)
 section_title(f"Opérations de {_MONTH_LABELS[month]} {year} ({month_all_df.height})", "foyer_operations")
 st.caption(
     "Corrige un libellé ou une catégorie, ou coche **Ne pas compter dans le mois** pour sortir une opération du "
     "budget courant sans la supprimer (le solde du compte reste juste). Utile pour une erreur "
-    "bancaire, un aller-retour, un apport…"
+    "bancaire, un aller-retour, un apport…  \n"
+    f"**Compte pour le mois suivant** : le salaire de Bruno reçu à partir du {NEXT_MONTH_FROM_DAY} paie "
+    "le mois suivant, il y est rangé tout seul (sa date reste celle de la banque). Coche ou décoche "
+    "pour corriger une ligne."
 )
 if month_all_df.is_empty():
     st.caption("Aucune opération ce mois-ci.")
@@ -196,8 +208,7 @@ else:
     month_rows = month_all_df.to_dicts()
     household_categories = read_categories(business_id=str(BusinessId.HOUSEHOLD))
     category_options = (
-        sorted(household_categories["name"].unique().to_list())
-        if not household_categories.is_empty() else []
+        ordered_names(household_categories.to_dicts()) if not household_categories.is_empty() else []
     )
     edited_month = st.data_editor(
         pl.DataFrame({
@@ -207,6 +218,7 @@ else:
             "Catégorie": [r["category"] or "" for r in month_rows],
             "Montant": [r["amount"] for r in month_rows],
             "Ne pas compter dans le mois": [bool(r.get("is_exceptional")) for r in month_rows],
+            "Compte pour le mois suivant": [bool(r.get("next_month")) for r in month_rows],
         }).to_pandas(),
         hide_index=True, width="stretch",
         disabled=["id", "Date", "Montant"],
@@ -215,6 +227,9 @@ else:
             "Montant": st.column_config.NumberColumn(format="%.2f €"),
             "Catégorie": st.column_config.SelectboxColumn(options=["", *category_options]),
             "Ne pas compter dans le mois": st.column_config.CheckboxColumn(),
+            "Compte pour le mois suivant": st.column_config.CheckboxColumn(
+                help="Pour une rentrée reçue en avance (salaire du 28 qui paie le mois suivant)."
+            ),
         },
         key="foyer_month_ops",
     )

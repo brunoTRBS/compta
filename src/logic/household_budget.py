@@ -149,8 +149,10 @@ def operation_changes(original: dict[str, Any], edited: dict[str, Any]) -> dict[
     """Champs modifiés d'une opération corrigée dans le tableau du mois.
 
     Args:
-        original: l'opération en base (label, category, is_exceptional).
-        edited: la ligne du tableau (Libellé, Catégorie, Exceptionnel).
+        original: l'opération en base (label, category, is_exceptional, et next_month : compte-t-elle
+            aujourd'hui pour le mois suivant, voir src.logic.budget_month).
+        edited: la ligne du tableau (Libellé, Catégorie, Ne pas compter dans le mois,
+            Compte pour le mois suivant).
 
     Returns:
         {champ: nouvelle valeur} pour les seuls champs qui changent (vide si rien).
@@ -164,4 +166,9 @@ def operation_changes(original: dict[str, Any], edited: dict[str, Any]) -> dict[
         changes["category"] = category
     if bool(edited.get("Ne pas compter dans le mois")) != bool(original.get("is_exceptional")):
         changes["is_exceptional"] = bool(edited.get("Ne pas compter dans le mois"))
+    # Cocher ou décocher force le choix pour cette ligne (sinon la règle automatique décide)
+    if "Compte pour le mois suivant" in edited and (
+        bool(edited["Compte pour le mois suivant"]) != bool(original.get("next_month"))
+    ):
+        changes["counts_next_month"] = bool(edited["Compte pour le mois suivant"])
     return changes

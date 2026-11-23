@@ -8,7 +8,7 @@ import streamlit as st
 
 from app.components.auth import require_auth
 from app.components.help import page_title, section_title
-from src.logic.categories import SCOPE_LABELS
+from src.logic.categories import SCOPE_LABELS, ordered_names
 from src.logic.projects import clean_project, project_costs, project_names
 from src.logic.transactions_explorer import (
     NO_CATEGORY,
@@ -79,7 +79,7 @@ costs = project_costs(all_df)
 categories: dict[str, dict[str, set[str]]] = {}
 for cat in categories_df.to_dicts() if not categories_df.is_empty() else []:
     categories.setdefault(cat["business_id"], {}).setdefault(cat["direction"], set()).add(cat["name"])
-category_names = sorted(categories_df["name"].unique().to_list()) if not categories_df.is_empty() else []
+category_names = ordered_names(categories_df.to_dicts()) if not categories_df.is_empty() else []
 
 # ---------------------------------------------------------------------------
 # Coût des projets
