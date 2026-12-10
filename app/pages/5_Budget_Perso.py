@@ -1,35 +1,48 @@
-"""Page Budget Personnel — transactions, vues mensuelle/globale."""
+"""Page Mon budget — ce mois-ci, et cette année avec l'évolution de chaque catégorie."""
 
 import calendar
 from datetime import date
 
-import plotly.express as px
+import plotly.graph_objects as go
 import polars as pl
 import streamlit as st
 
 from app.components.auth import require_auth
-from app.components.help import page_title, section_title, tab_help
 from app.components.breakdown_section import render_spending_breakdown
+from app.components.help import page_title, section_title, tab_help
+from app.components.story import (
+    Step,
+    color,
+    figure_card,
+    month_picker,
+    sentence,
+    simple_bars,
+    staircase,
+)
 from app.components.transaction_table import render_editable_transactions
 from src.config import (
+    PARTICIPATION_CATEGORY,
     PERSO_OPENING_BALANCE,
     PERSO_OPENING_BALANCE_MONTH,
     PERSO_OPENING_BALANCE_YEAR,
     BusinessId,
 )
 from src.logic.breakdown import household_overview
-from src.logic.budget import (
-    compute_budget_summary,
-    compute_cumulative_balance,
-)
 from src.logic.categories import ordered_names
 from src.logic.categorizer import apply_rules, categorization_stats, get_pending_categorization
 from src.logic.consolidated import personal_income_from_transfers, personal_savings_transfers
-from src.logic.revenue import (
-    _MONTH_LABELS,
-    aggregate_monthly_from_df,
-    monthly_benefice,
-    pivot_by_category_month,
+from src.logic.personal_story import PersonalBudget, month_sentence, year_sentence
+from src.logic.revenue import aggregate_monthly_from_df, monthly_benefice, pivot_by_category_month
+from src.logic.trends import CategoryTrend, category_trends, recent_changes
+from src.logic.wording import (
+    INCOME,
+    MONTHS_SHORT,
+    SAVED,
+    SPENT,
+    eur,
+    gained_or_lost,
+    month_name,
+    percent_change,
 )
 from src.services.db_reader import (
     invalidate_cache,
@@ -43,339 +56,424 @@ st.set_page_config(page_title="Mon budget", page_icon="💰", layout="wide")
 require_auth()
 page_title("Mon budget", "perso_page")
 
-_SAVINGS_CATEGORY = "Épargne"
-_MONTHS_LIST: list[str] = [_MONTH_LABELS[m] for m in range(1, 13)]
-_MONTHS_MAP: dict[str, int] = {v: k for k, v in _MONTH_LABELS.items()}
+_PERSONAL = str(BusinessId.PERSONAL)
+_FIRST_MONTH = (PERSO_OPENING_BALANCE_YEAR, PERSO_OPENING_BALANCE_MONTH)
+# Nombre de catégories affichées en cartes sur l'année ; les autres sont repliées
+_TOP_CATEGORIES = 8
 
+try:
+    personal_all = read_transactions(business_id=_PERSONAL)
+    # Ce que Phi Rising t'a rapporté compte dans tes rentrées (micro-entreprise : pas de séparation
+    # entre bénéfice pro et argent perso). Booth in Lyon n'y entre que par un virement.
+    phi_all = read_transactions(business_id=str(BusinessId.PHI_RISING))
+    # Virements inclus : ceux reçus de Booth in Lyon ou du Livret, et ceux vers le Livret
+    all_with_transfers = read_transactions(include_transfers=True)
+    accounts_df = read_accounts()
+except Exception as exc:
+    st.error(f"Impossible de charger les opérations : {exc}")
+    st.stop()
 
-def _show_pivot(pivot: pl.DataFrame) -> None:
-    """Affiche un tableau croisé avec formatage des colonnes numériques."""
-    renamed = pivot.rename({"category": "Catégorie"})
-    numeric_cols = [c for c in renamed.columns if c != "Catégorie"]
-    col_cfg = {c: st.column_config.NumberColumn(format="%.2f €") for c in numeric_cols}
-    st.dataframe(renamed.to_pandas(), width='stretch', hide_index=True, column_config=col_cfg)
-
-
-tab_tx, tab_monthly, tab_global = st.tabs(
-    ["🏷️ Transactions", "📅 Vue mensuelle", "📊 Vue globale"]
+budget = PersonalBudget(
+    personal_all,
+    monthly_benefice(phi_all, BusinessId.PHI_RISING),
+    personal_income_from_transfers(all_with_transfers, accounts_df),
+    personal_savings_transfers(all_with_transfers, accounts_df),
+    (float(PERSO_OPENING_BALANCE), *_FIRST_MONTH),
 )
 
-# ---------------------------------------------------------------------------
-# Onglet Transactions
-# ---------------------------------------------------------------------------
-with tab_tx:
-    tab_help("perso_transactions")
-    today = date.today()
-    current_year = today.year
 
-    col_y, col_m = st.columns(2)
-    with col_y:
-        tx_year: int = st.selectbox("Année", [current_year, current_year - 1], key="perso_tx_year")
-    with col_m:
-        tx_month_options: dict[str, int | None] = {"Tous": None}
-        tx_month_options.update({_MONTH_LABELS[m]: m for m in range(1, 13)})
-        # Le mois en cours par défaut (position today.month dans la liste,
-        # puisque "Tous" occupe l'index 0) ; "Tous" reste sélectionnable.
-        tx_default_month_idx = today.month if tx_year == current_year else 0
-        tx_sel_label: str = st.selectbox(
-            "Mois", list(tx_month_options.keys()), index=tx_default_month_idx, key="perso_tx_month"
-        )
-    tx_sel_month = tx_month_options[tx_sel_label]
+# Le premier mois qu'on peut ouvrir : le début du suivi, ou plus tôt s'il y a des opérations avant
+_DATA_FIRST = _FIRST_MONTH
+if not personal_all.is_empty():
+    _earliest = personal_all["date"].min()
+    _DATA_FIRST = min(_FIRST_MONTH, (_earliest.year, _earliest.month))
 
-    try:
-        tx_df = read_transactions(business_id=str(BusinessId.PERSONAL), year=tx_year, month=tx_sel_month)
-    except Exception as exc:
-        st.error(f"Impossible de charger les transactions : {exc}")
-        tx_df = pl.DataFrame()
 
-    perso_accounts_df = read_accounts(owner=str(BusinessId.PERSONAL))
-    perso_account_options = {
-        f"{a['name']} ({a.get('institution', '?')})": a["id"]
-        for a in (perso_accounts_df.sort("name").to_dicts() if not perso_accounts_df.is_empty() else [])
-    }
-
-    cat_df = read_categories(business_id=str(BusinessId.PERSONAL))
-    _cat_rows = cat_df.to_dicts() if not cat_df.is_empty() else []
-    tx_categories_by_direction = {
-        "income": ordered_names(_cat_rows, "income"),
-        "expense": ordered_names(_cat_rows, "expense"),
-    }
-
-    if not tx_df.is_empty():
-        stats = categorization_stats(tx_df)
-        if stats["pending"] > 0:
-            col_stat, col_auto = st.columns([3, 1])
-            with col_stat:
-                st.caption(
-                    f"{stats['pending']} transaction(s) sans catégorie sur {stats['total']} "
-                    f"({stats['coverage_pct']:.0f} % couvert)."
-                )
-            with col_auto:
-                if st.button("⚡ Catégoriser auto", key="perso_auto_cat", width='stretch'):
-                    rules = fetch_categorization_rules()
-                    pending_df = get_pending_categorization(tx_df)
-                    auto_df = apply_rules(pending_df, rules)
-                    updates = [
-                        {"id": row["id"], "category": row["category"]}
-                        for row in auto_df.iter_rows(named=True)
-                        if row.get("category")
-                    ]
-                    if updates:
-                        bulk_update_categories(updates)
-                        invalidate_cache()
-                        st.toast(f"{len(updates)} transaction(s) catégorisée(s) ✅", icon="✅")
-                        st.rerun()
-                    else:
-                        st.toast("Aucune règle ne correspond.", icon="ℹ️")
-
-    render_editable_transactions(
-        tx_df,
-        business_id=str(BusinessId.PERSONAL),
-        key="perso_tx",
-        categories_by_direction=tx_categories_by_direction,
-        account_options=perso_account_options,
+def _month_frame(year: int, month: int) -> pl.DataFrame:
+    if personal_all.is_empty():
+        return personal_all
+    return personal_all.filter(
+        (pl.col("date").dt.year() == year) & (pl.col("date").dt.month() == month)
     )
 
+
 # ---------------------------------------------------------------------------
-# Onglet Vue mensuelle
+# Ce mois-ci
 # ---------------------------------------------------------------------------
-with tab_monthly:
+def _render_month() -> None:
     tab_help("perso_mensuelle")
-    col_year_m, col_month_m = st.columns(2)
-    with col_year_m:
-        # Du début du suivi à l'année en cours (le sélecteur ne se limite plus à 2 ans)
-        year = st.selectbox(
-            "Année", list(range(date.today().year, PERSO_OPENING_BALANCE_YEAR - 1, -1)), key="year_perso"
+    today = date.today()
+    year, month = month_picker("perso_month", first=_DATA_FIRST)
+    in_progress = (year, month) == (today.year, today.month)
+    story = budget.story(year, month)
+    name = month_name(month)
+
+    sentence(month_sentence(story, in_progress=in_progress))
+
+    last_day = calendar.monthrange(year, month)[1]
+    end_label = "Aujourd'hui" if in_progress else f"Au {last_day} {name}"
+    steps = [
+        Step(f"Au 1er {name}", story.start, "level"),
+        Step(INCOME, story.income, "in"),
+        Step(SPENT, story.spent, "out"),
+    ]
+    if story.saved >= 1:
+        steps.append(Step(SAVED, story.saved, "saved"))
+    steps.append(Step(end_label, story.end, "level"))
+    staircase(steps, key="perso_staircase")
+
+    col_in, col_out, col_saved = st.columns(3)
+    with col_in:
+        lines = []
+        if story.business_income:
+            lines.append(("Phi Rising t'a rapporté", story.business_income))
+        if story.transfer_income:
+            lines.append(("Virements reçus de Booth in Lyon ou du Livret", story.transfer_income))
+        lines += story.income_by_category
+        figure_card(INCOME, story.income, "blue", lines,
+                    "Les virements entre tes propres comptes ne comptent pas : ce n'est pas de "
+                    "l'argent en plus.")
+    with col_out:
+        lines = [("Tes dépenses du mois", story.expenses_gross)]
+        if story.reimbursed:
+            lines.append(("Moins ce qu'on t'a remboursé", story.reimbursed))
+        if story.business_cost:
+            lines.append(("Phi Rising a coûté", story.business_cost))
+        figure_card(SPENT, story.spent, "orange", lines,
+                    f"Ta part du foyer (catégorie « {PARTICIPATION_CATEGORY} ») est dedans : c'est "
+                    "de l'argent qui quitte ton compte.")
+    with col_saved:
+        lines = []
+        if story.savings_transfer:
+            lines.append(("Virements vers le Livret", story.savings_transfer))
+        if story.savings_category:
+            lines.append(("Opérations classées « Épargne »", story.savings_category))
+        figure_card(SAVED, story.saved, "green", lines,
+                    "Cet argent est toujours à toi, mais il n'est plus disponible pour le mois.")
+
+    if story.business_cost:
+        st.warning(
+            f"Ce mois-ci, Phi Rising a **coûté {eur(story.business_cost)}** au lieu de rapporter "
+            "(plus de frais et d'URSSAF que de paiements clients). Ce montant est compté dans "
+            "« Ce qui est sorti »."
         )
-    with col_month_m:
-        month_labels = list(_MONTH_LABELS.values())
-        selected_month_label = st.selectbox(
-            "Mois", month_labels, index=date.today().month - 1, key="month_perso"
-        )
-    selected_month = month_labels.index(selected_month_label) + 1
 
-    # Mois N-1 (pour l'affichage du libellé uniquement)
-    prev_month = selected_month - 1 if selected_month > 1 else 12
-    prev_year = year if selected_month > 1 else year - 1
-
-    try:
-        df = read_transactions(
-            business_id=str(BusinessId.PERSONAL), year=year, month=selected_month,
-        )
-        # Historique complet : nécessaire pour calculer un vrai solde cumulé
-        # (et non juste "mois précédent - mois actuel").
-        df_all_personal = read_transactions(business_id=str(BusinessId.PERSONAL))
-        # Le bénéfice Phi Rising compte comme un revenu perso (micro-entreprise : pas de
-        # séparation légale entre bénéfice pro et patrimoine perso). Booth in Lyon n'est
-        # volontairement jamais inclus ici : cet argent est mis de côté, pas disponible.
-        phi_all_df = read_transactions(business_id=str(BusinessId.PHI_RISING))
-        # Tout l'historique, toutes activités, virements inclus : pour repérer les virements
-        # Booth in Lyon/Épargne → Perso à traiter comme un revenu (voir plus bas).
-        all_tx_with_transfers = read_transactions(include_transfers=True)
-        accounts_df = read_accounts()
-    except Exception as exc:
-        st.error(f"Impossible de charger les transactions : {exc}")
-        st.stop()
-
-    summary = compute_budget_summary(df, year, selected_month)
-    phi_monthly = monthly_benefice(phi_all_df, BusinessId.PHI_RISING)
-
-    # Virements dont la source est Booth in Lyon ou un compte d'épargne (le Livret) et la
-    # destination un compte Perso : cet argent devient réellement disponible, donc compté
-    # comme un revenu perso. Les virements depuis Phi Rising restent exclus (déjà comptés
-    # via son bénéfice ci-dessus) et les mouvements perso-à-perso restent de simples virements.
-    transfer_income_all = personal_income_from_transfers(all_tx_with_transfers, accounts_df)
-    transfer_income_monthly = (
-        transfer_income_all.group_by(["year", "month_num"]).agg(pl.col("amount").sum().alias("benefice"))
-        if not transfer_income_all.is_empty()
-        else pl.DataFrame(schema={"year": pl.Int32, "month_num": pl.Int32, "benefice": pl.Float64})
-    )
-    # Virements Compte perso/commun → Livret épargne : un simple mouvement interne (ne
-    # change pas le patrimoine total, voir personal_savings_transfers), mais qui rend cet
-    # argent indisponible pour le reste — il doit donc réduire le solde cumulé "Reste"/
-    # "Total fin du mois" exactement comme une dépense, tout en restant affiché à part
-    # dans la ligne "Épargne" plutôt que dans "Dépenses".
-    savings_transfer_all = personal_savings_transfers(all_tx_with_transfers, accounts_df)
-    savings_transfer_monthly = (
-        savings_transfer_all.group_by(["year", "month_num"]).agg(pl.col("amount").sum().alias("montant"))
-        if not savings_transfer_all.is_empty()
-        else pl.DataFrame(schema={"year": pl.Int32, "month_num": pl.Int32, "montant": pl.Float64})
-    )
-    savings_transfer_as_negative_benefice = savings_transfer_monthly.select(
-        "year", "month_num", (-pl.col("montant")).alias("benefice")
-    )
-    combined_extra_monthly = (
-        pl.concat(
-            [phi_monthly, transfer_income_monthly, savings_transfer_as_negative_benefice],
-            how="diagonal_relaxed",
-        )
-        .group_by(["year", "month_num"])
-        .agg(pl.col("benefice").sum())
-    )
-
-    def _amount_for_month(monthly_df: pl.DataFrame, target_year: int, target_month: int, col: str) -> float:
-        row = monthly_df.filter(
-            (pl.col("year") == target_year) & (pl.col("month_num") == target_month)
-        )
-        return float(row[col][0]) if not row.is_empty() else 0.0
-
-    def _savings_amount(frame: pl.DataFrame) -> float:
-        filtered = frame.filter(
-            (pl.col("amount") < 0) & (pl.col("category") == _SAVINGS_CATEGORY)
-        )
-        return abs(float(filtered["amount"].sum() or 0.0))
-
-    phi_benefice_month = _amount_for_month(phi_monthly, year, selected_month, "benefice")
-    transfer_income_month = _amount_for_month(transfer_income_monthly, year, selected_month, "benefice")
-    savings_category_month = _savings_amount(df)
-    savings_transfer_month = _amount_for_month(savings_transfer_monthly, year, selected_month, "montant")
-    # Seule la part "catégorie Épargne" (une dépense normale) est déjà comptée dans
-    # summary["expenses"] : on ne retranche qu'elle, pas la part "virement" qui n'y
-    # a jamais été incluse (les virements sont exclus de summary par construction).
-    savings = savings_category_month + savings_transfer_month
-    expenses_excl_savings = summary["expenses"] - savings_category_month
-    adjusted_income = summary["income"] + phi_benefice_month + transfer_income_month
-    # savings_transfer_month réduit la différence (argent parti sur le Livret, donc plus
-    # disponible) sans être compté dans "Dépenses" (déjà affiché séparément ci-dessus).
-    difference = adjusted_income - summary["expenses"] - savings_transfer_month
-
-    # Solde d'ouverture : le suivi a commencé en mai 2025, avec un reste réel non nul fin
-    # avril 2025 — ne s'applique donc qu'à partir du premier mois suivi.
-    opening = (
-        float(PERSO_OPENING_BALANCE)
-        if (year, selected_month) >= (PERSO_OPENING_BALANCE_YEAR, PERSO_OPENING_BALANCE_MONTH)
-        else 0.0
-    )
-    reste_n1 = compute_cumulative_balance(
-        df_all_personal, year, selected_month,
-        extra_monthly_benefice=combined_extra_monthly, opening_balance=opening,
-    )
-    total_fin_mois = reste_n1 + difference
-
-    period_label = f"{_MONTH_LABELS[selected_month]} {year}"
-    st.subheader(f"Résumé {period_label}")
-
-    c1, c2, c3, c4, c5, c6 = st.columns(6)
-    c1.metric("Revenus", f"{adjusted_income:,.2f} €")
-    c1.caption(
-        f"dont {phi_benefice_month:,.2f} € bénéfice Phi Rising, "
-        f"{transfer_income_month:,.2f} € virements reçus"
-    )
-    c2.metric("Dépenses", f"{expenses_excl_savings:,.2f} €")
-    if summary["reimbursed"]:
-        c2.caption(f"après {summary['reimbursed']:,.2f} € de remboursements")
-    c3.metric("Épargne", f"{savings:,.2f} €")
-    c3.caption(f"dont {savings_transfer_month:,.2f} € viré vers le Livret")
-    c4.metric("Différence", f"{difference:,.2f} €", delta=f"{difference:+,.2f} €" if difference != 0 else None)
-    c5.metric(
-        f"Reste {_MONTH_LABELS[prev_month]} {prev_year}",
-        f"{reste_n1:,.2f} €",
-    )
-    c6.metric("Total fin du mois", f"{total_fin_mois:,.2f} €")
+    month_df = _month_frame(year, month)
+    unclassified = month_df.filter(pl.col("category").is_null()).height if not month_df.is_empty() else 0
+    if unclassified:
+        st.info(f"{unclassified} opération(s) de {name} pas encore classée(s) : les chiffres "
+                "peuvent encore bouger.")
+        st.page_link("pages/1_A_Traiter.py", label="Les classer dans « À classer »", icon="📥")
 
     st.divider()
+    st.subheader("D'où vient l'argent")
+    sources = []
+    if story.business_income:
+        sources.append(("Phi Rising", story.business_income))
+    if story.transfer_income:
+        sources.append(("Booth in Lyon et Livret", story.transfer_income))
+    sources += story.income_by_category
+    if sources:
+        simple_bars(sorted(sources, key=lambda s: s[1], reverse=True), "blue", key="perso_sources")
+    else:
+        st.caption(f"Rien n'est rentré en {name}.")
 
+    st.divider()
+    _render_spending(year, month, month_df)
+
+    st.divider()
+    _render_changes(year, month, in_progress)
+
+    st.divider()
+    with st.expander(f"Corriger ou ajouter une opération de {name}"):
+        whole_year = st.radio(
+            "Opérations affichées", [f"{name.capitalize()} {year}", f"Toute l'année {year}"],
+            horizontal=True, key="perso_tx_scope", label_visibility="collapsed",
+        ) != f"{name.capitalize()} {year}"
+        if whole_year:
+            shown = personal_all.filter(pl.col("date").dt.year() == year) if not personal_all.is_empty() else personal_all
+        else:
+            shown = month_df
+        _render_corrections(shown)
+    st.page_link("pages/10_Transactions.py", label="Chercher une opération dans tous les budgets", icon="🔎")
+
+
+def _render_spending(year: int, month: int, month_df: pl.DataFrame) -> None:
     section_title("Où part l'argent", "repartition")
     include_foyer = st.toggle(
         "Ajouter les dépenses communes du foyer (vue d'ensemble)",
         key="perso_overview",
         help="Tes dépenses perso + les dépenses communes du compte commun. Ta participation "
-             "(catégorie « Loyer ») n'est comptée qu'une fois, via les vraies dépenses du foyer.",
+             f"(catégorie « {PARTICIPATION_CATEGORY} ») n'est comptée qu'une fois, via les vraies "
+             "dépenses du foyer.",
     )
+    prev_year, prev_month = (year, month - 1) if month > 1 else (year - 1, 12)
+    prev_df = _month_frame(prev_year, prev_month)
     try:
-        prev_df = read_transactions(
-            business_id=str(BusinessId.PERSONAL), year=prev_year, month=prev_month,
-        )
         if include_foyer:
-            foyer_now = read_transactions(
-                business_id=str(BusinessId.HOUSEHOLD), year=year, month=selected_month,
-            )
+            foyer_now = read_transactions(business_id=str(BusinessId.HOUSEHOLD), year=year, month=month)
             foyer_before = read_transactions(
                 business_id=str(BusinessId.HOUSEHOLD), year=prev_year, month=prev_month,
             )
-            spend_now = household_overview(df, foyer_now)
+            spend_now = household_overview(month_df, foyer_now)
             # Sans données du foyer le mois précédent, la comparaison serait faussée
             spend_before = household_overview(prev_df, foyer_before) if not foyer_before.is_empty() else None
         else:
-            spend_now, spend_before = df, prev_df
+            spend_now, spend_before = month_df, prev_df
     except Exception as exc:
         st.error(f"Impossible de charger la répartition : {exc}")
-        spend_now, spend_before = df, None
+        spend_now, spend_before = month_df, None
     render_spending_breakdown(
         spend_now, spend_before, key="perso_breakdown",
-        empty_message="Aucune dépense catégorisée sur la période.",
+        empty_message="Aucune dépense classée sur ce mois.",
     )
 
+
+def _render_changes(year: int, month: int, in_progress: bool) -> None:
+    st.subheader("Ce qui a changé ce mois-ci")
+    st.caption("Chaque catégorie comparée à ta moyenne des 3 mois d'avant.")
+    changes = recent_changes(personal_all, year, month)
+    if in_progress:
+        # Le mois n'est pas fini : une baisse ne veut encore rien dire
+        changes = [c for c in changes if c.delta > 0]
+        st.caption("Le mois est en cours : seules les catégories qui dépassent déjà l'habitude sont montrées.")
+    if not changes:
+        st.caption("Rien de notable : tes catégories restent proches de d'habitude.")
+        return
+    for change in changes:
+        with st.container(border=True):
+            col_pct, col_text = st.columns([1, 6])
+            tone = "orange" if change.delta > 0 else "blue"
+            col_pct.markdown(f"**:{tone}[{percent_change(change.pct)}]**")
+            col_text.markdown(change.sentence(month))
+
+
+def _render_corrections(month_df: pl.DataFrame) -> None:
+    tab_help("perso_transactions")
+    perso_accounts = read_accounts(owner=_PERSONAL)
+    account_options = {
+        f"{a['name']} ({a.get('institution', '?')})": a["id"]
+        for a in (perso_accounts.sort("name").to_dicts() if not perso_accounts.is_empty() else [])
+    }
+    cat_df = read_categories(business_id=_PERSONAL)
+    cat_rows = cat_df.to_dicts() if not cat_df.is_empty() else []
+    categories_by_direction = {
+        "income": ordered_names(cat_rows, "income"),
+        "expense": ordered_names(cat_rows, "expense"),
+    }
+
+    if not month_df.is_empty():
+        stats = categorization_stats(month_df)
+        if stats["pending"] > 0:
+            col_stat, col_auto = st.columns([3, 1])
+            col_stat.caption(
+                f"{stats['pending']} opération(s) sans catégorie sur {stats['total']}."
+            )
+            if col_auto.button("⚡ Classer avec les règles", key="perso_auto_cat", width="stretch"):
+                rules = fetch_categorization_rules()
+                auto_df = apply_rules(get_pending_categorization(month_df), rules)
+                updates = [
+                    {"id": row["id"], "category": row["category"]}
+                    for row in auto_df.iter_rows(named=True)
+                    if row.get("category")
+                ]
+                if updates:
+                    bulk_update_categories(updates)
+                    invalidate_cache()
+                    st.toast(f"{len(updates)} opération(s) classée(s) ✅", icon="✅")
+                    st.rerun()
+                else:
+                    st.toast("Aucune règle ne correspond.", icon="ℹ️")
+
+    render_editable_transactions(
+        month_df,
+        business_id=_PERSONAL,
+        key="perso_tx",
+        categories_by_direction=categories_by_direction,
+        account_options=account_options,
+    )
+
+
 # ---------------------------------------------------------------------------
-# Onglet Vue globale
+# Cette année et évolution
 # ---------------------------------------------------------------------------
-with tab_global:
+def _render_year() -> None:
     tab_help("perso_globale")
-    current_year_g = date.today().year
+    today = date.today()
+    years = list(range(today.year, _DATA_FIRST[0] - 1, -1))
+    year = st.selectbox("Année", years, key="perso_year")
+    last_month = today.month if year == today.year else 12
+    stories = budget.year(year, last_month)
 
-    period_type: str = st.radio(
-        "Période", ["Année complète", "Période personnalisée"], horizontal=True, key="perso_gv_period_type",
+    sentence(year_sentence(stories))
+    if stories:
+        _render_year_charts(year, last_month, stories)
+    _render_detail_tables(year)
+
+
+def _render_year_charts(year: int, last_month: int, stories: list) -> None:
+
+    st.subheader("Ce que tu avais à la fin de chaque mois")
+    st.caption("Sous chaque mois : ce que tu as gagné (+) ou perdu (−) dans le mois.")
+    tick_text = []
+    for s in stories:
+        tone = "blue" if s.result >= 0 else "orange"
+        sign = "+" if s.result >= 0 else "−"
+        tick_text.append(
+            f"{MONTHS_SHORT[s.month]}<br><span style='color:{color(tone)}'><b>{sign}{eur(s.result)}</b></span>"
+        )
+    fig = go.Figure(go.Bar(
+        x=[s.month for s in stories],
+        y=[s.end for s in stories],
+        marker={"color": [color("level") if i == len(stories) - 1 else color("muted")
+                          for i in range(len(stories))]},
+        text=[eur(s.end) if s.end >= 0 else f"− {eur(s.end)}" for s in stories],
+        textposition="outside",
+        cliponaxis=False,
+        hovertemplate="%{text}<extra></extra>",
+    ))
+    fig.update_layout(
+        height=320,
+        margin={"l": 8, "r": 8, "t": 30, "b": 8},
+        yaxis={"visible": False},
+        xaxis={"tickmode": "array", "tickvals": [s.month for s in stories], "ticktext": tick_text},
+        showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
     )
+    st.plotly_chart(fig, width="stretch", key="perso_year_ends", config={"displayModeBar": False})
 
-    if period_type == "Année complète":
-        year_g: int = st.selectbox("Année", [current_year_g, current_year_g - 1], key="perso_gv_year")
-        date_from = date(year_g, 1, 1)
-        date_to = date(year_g, 12, 31)
+    lost = sorted((s for s in stories if s.result <= -1), key=lambda s: s.result)[:3]
+    for s in lost:
+        reason = f" Phi Rising a coûté {eur(s.business_cost)} ce mois-là." if s.business_cost else ""
+        st.caption(f"**{month_name(s.month, capitalize=True)}** : {gained_or_lost(s.result)}.{reason}")
+
+    st.divider()
+    st.subheader("Tes catégories, mois par mois")
+    st.caption(
+        f"Le pourcentage compare {month_name(last_month)} à ta moyenne des 3 mois d'avant "
+        "(ligne pointillée). Le dernier mois est en foncé."
+    )
+    start = date(year - 1, 10, 1)
+    year_df = personal_all.filter(
+        (pl.col("date") >= start) & (pl.col("date") <= date(year, 12, 31))
+    ) if not personal_all.is_empty() else personal_all
+    trends = category_trends(year_df, year, last_month)
+    if not trends:
+        st.caption("Aucune dépense classée sur cette année.")
     else:
-        c1g, c2g, c3g, c4g = st.columns(4)
-        with c1g:
-            sm_label: str = st.selectbox("Mois début", _MONTHS_LIST, key="perso_gv_sm")
-        with c2g:
-            sy: int = st.selectbox("Année début", [current_year_g, current_year_g - 1], key="perso_gv_sy")
-        with c3g:
-            em_label: str = st.selectbox(
-                "Mois fin", _MONTHS_LIST, index=len(_MONTHS_LIST) - 1, key="perso_gv_em"
+        _trend_grid(trends[:_TOP_CATEGORIES])
+        if len(trends) > _TOP_CATEGORIES:
+            with st.expander(f"Les {len(trends) - _TOP_CATEGORIES} autres catégories"):
+                _trend_grid(trends[_TOP_CATEGORIES:])
+
+
+
+def _render_detail_tables(year: int) -> None:
+    """Les tableaux catégorie × mois et la courbe rentrées / sorties, sur l'année ou une période au choix."""
+    with st.expander("Voir les tableaux détaillés (année ou période au choix)"):
+        today = date.today()
+        choice = st.radio("Période", [f"L'année {year}", "Une période au choix"], horizontal=True,
+                          key="perso_detail_period")
+        if choice == "Une période au choix":
+            first_index = _DATA_FIRST[0] * 12 + _DATA_FIRST[1] - 1
+            last_index = today.year * 12 + today.month - 1
+            options = list(range(first_index, last_index + 1))
+
+            def label(i: int) -> str:
+                return f"{month_name(i % 12 + 1, capitalize=True)} {i // 12}"
+
+            col_from, col_to = st.columns(2)
+            start = col_from.selectbox("Du mois de", options, index=max(0, len(options) - 12),
+                                       format_func=label, key="perso_detail_from")
+            end = col_to.selectbox("Au mois de", options, index=len(options) - 1,
+                                   format_func=label, key="perso_detail_to")
+            if end < start:
+                st.warning("Le mois de fin est avant le mois de début.")
+                return
+            date_from = date(start // 12, start % 12 + 1, 1)
+            end_year, end_month = end // 12, end % 12 + 1
+            date_to = date(end_year, end_month, calendar.monthrange(end_year, end_month)[1])
+        else:
+            date_from, date_to = date(year, 1, 1), date(year, 12, 31)
+
+        period = personal_all.filter(
+            (pl.col("date") >= date_from) & (pl.col("date") <= date_to)
+        ) if not personal_all.is_empty() else personal_all
+        if period.is_empty():
+            st.caption("Aucune opération sur cette période.")
+            return
+        for title, direction in (("Sorties", "expense"), ("Rentrées", "income")):
+            pivot = pivot_by_category_month(period, direction)
+            st.markdown(f"**{title} par catégorie et par mois**")
+            if pivot.is_empty():
+                st.caption("Rien sur cette période.")
+                continue
+            numeric = [c for c in pivot.columns if c != "category"]
+            st.dataframe(
+                pivot.rename({"category": "Catégorie"}).to_pandas(),
+                width="stretch", hide_index=True,
+                column_config={c: st.column_config.NumberColumn(format="%.0f €") for c in numeric},
             )
-        with c4g:
-            ey: int = st.selectbox("Année fin", [current_year_g, current_year_g - 1], key="perso_gv_ey")
-        sm, em = _MONTHS_MAP[sm_label], _MONTHS_MAP[em_label]
-        date_from = date(sy, sm, 1)
-        date_to = date(ey, em, calendar.monthrange(ey, em)[1])
 
-    try:
-        df_g = read_transactions(business_id=str(BusinessId.PERSONAL), date_from=date_from, date_to=date_to)
-    except Exception as exc:
-        st.error(f"Impossible de charger les transactions : {exc}")
-        df_g = pl.DataFrame()
+        st.markdown("**Rentrées et sorties de tes comptes perso, mois par mois**")
+        st.caption("Les opérations perso seulement, sans Phi Rising ni les virements.")
+        monthly = aggregate_monthly_from_df(period)
+        fig = go.Figure()
+        fig.add_bar(x=monthly["month_label"].to_list(), y=monthly["revenue"].to_list(),
+                    name="Rentrées", marker_color=color("blue"))
+        fig.add_bar(x=monthly["month_label"].to_list(), y=monthly["expenses"].to_list(),
+                    name="Sorties", marker_color=color("orange"))
+        fig.update_layout(
+            barmode="group", height=320, margin={"l": 8, "r": 8, "t": 8, "b": 8},
+            legend={"orientation": "h", "y": -0.2}, yaxis={"ticksuffix": " €"},
+            paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
+        )
+        st.plotly_chart(fig, width="stretch", key="perso_detail_monthly",
+                        config={"displayModeBar": False})
 
-    if df_g.is_empty():
-        st.info("Aucune transaction sur la période sélectionnée.")
-    else:
-        st.subheader("Dépenses par catégorie et par mois")
-        exp_pivot = pivot_by_category_month(df_g, "expense")
-        if exp_pivot.is_empty():
-            st.info("Aucune dépense sur la période.")
-        else:
-            _show_pivot(exp_pivot)
 
-        st.divider()
+def _trend_grid(trends: list[CategoryTrend]) -> None:
+    for row_start in range(0, len(trends), 2):
+        cols = st.columns(2)
+        for col, trend in zip(cols, trends[row_start:row_start + 2], strict=False):
+            with col, st.container(border=True):
+                _trend_card(trend)
 
-        st.subheader("Revenus par catégorie et par mois")
-        rev_pivot = pivot_by_category_month(df_g, "income")
-        if rev_pivot.is_empty():
-            st.info("Aucun revenu sur la période.")
-        else:
-            _show_pivot(rev_pivot)
 
-        st.divider()
+def _trend_card(trend: CategoryTrend) -> None:
+    change = trend.change
+    pct = change.pct
+    tone = "gray" if pct is not None and abs(pct) < 5 else ("orange" if change.delta > 0 else "blue")
+    col_name, col_value = st.columns([3, 2])
+    col_name.markdown(f"**{trend.category}**")
+    col_value.markdown(f"**{eur(trend.current)}** :{tone}[{percent_change(pct)}]")
+    last = len(trend.values) - 1
+    fig = go.Figure(go.Bar(
+        x=[MONTHS_SHORT[m] for m in trend.months],
+        y=trend.values,
+        marker={"color": [color("level") if i == last else color("orange") for i in range(len(trend.values))]},
+        hovertemplate="%{x} : %{y:,.0f} €<extra></extra>",
+    ))
+    if trend.average:
+        fig.add_hline(y=trend.average, line_dash="dash", line_width=2, line_color=color("level"))
+    fig.update_layout(
+        height=130,
+        margin={"l": 4, "r": 4, "t": 4, "b": 4},
+        yaxis={"visible": False},
+        xaxis={"tickfont": {"size": 11}},
+        bargap=0.3,
+        showlegend=False,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+    )
+    st.plotly_chart(fig, width="stretch", key=f"trend_{trend.category}",
+                    config={"displayModeBar": False})
+    st.caption(trend.note())
 
-        st.subheader("Évolution revenus / dépenses")
-        monthly_g = aggregate_monthly_from_df(df_g)
-        if monthly_g["revenue"].sum() > 0 or monthly_g["expenses"].sum() > 0:
-            fig_g = px.line(
-                monthly_g.to_pandas(),
-                x="month_label",
-                y=["revenue", "expenses"],
-                labels={"month_label": "Mois", "value": "€", "variable": ""},
-                color_discrete_map={"revenue": "#2ecc71", "expenses": "#e74c3c"},
-                markers=True,
-            )
-            fig_g.update_layout(legend=dict(orientation="h", y=-0.2))
-            st.plotly_chart(fig_g, width='stretch')
-        else:
-            st.info("Pas de données pour le graphique.")
+
+tab_month, tab_year = st.tabs(["Ce mois-ci", "Cette année et évolution"])
+with tab_month:
+    _render_month()
+with tab_year:
+    _render_year()

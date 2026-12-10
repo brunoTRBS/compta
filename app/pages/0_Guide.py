@@ -104,7 +104,7 @@ Une ligne ne compte que dans **un seul** budget. Un achat perso payé avec la ca
    choisis *Compte perso (Boursobank)*. Elle s'en souviendra. Clique sur **Importer**.
 2. Même chose avec le CSV du **Crédit Mutuel** (garde le nom de fichier d'origine : c'est le numéro du compte) et celui de **Hello Bank**.
 3. **📥 À classer** → passe les lignes en revue, puis **Enregistrer**.
-4. **👤 Mon budget → Vue mensuelle** et **🏠 Budget du foyer** : tes chiffres du mois.
+4. **👤 Mon budget → Ce mois-ci** et **🏠 Budget du foyer** : tes chiffres du mois.
 """
     )
 
@@ -186,16 +186,17 @@ with tab_pages:
     )
     _page(
         "👤 Mon budget",
-        "Suivre ton argent : revenus, dépenses, épargne, reste du mois.",
+        "Suivre ton argent : ce qui est rentré, ce qui est sorti, ce que tu as mis de côté, ce qu'il te reste.",
         [
-            "3 onglets : Transactions · Vue mensuelle · Vue globale",
-            "**Vue mensuelle** : Revenus, Dépenses, Épargne, Différence, Reste du mois précédent, Total fin du mois",
-            "**Où part l'argent** : barres par groupe, détail par catégorie, variation sur le mois précédent",
-            "**Vue globale** : catégories × mois sur une période, courbe revenus / dépenses",
+            "2 onglets : **Ce mois-ci** · **Cette année et évolution**",
+            "**Ce mois-ci** : une phrase qui résume le mois, puis l'escalier *au début du mois → rentré → sorti → mis de côté → à la fin du mois*",
+            "sous chaque chiffre, **D'où vient ce chiffre ?** donne le détail",
+            "**Où part l'argent** : barres par groupe, détail par catégorie ; **Ce qui a changé** : les catégories qui s'écartent de ta moyenne des 3 mois d'avant",
+            "**Cette année** : ce que tu avais à la fin de chaque mois, et une carte par catégorie avec son évolution",
         ],
         [
-            "corrige ou ajoute une opération à la main (espèces) dans **Transactions**",
-            "choisis l'année et le mois en haut de la Vue mensuelle",
+            "change de mois avec les flèches ‹ ›",
+            "corrige ou ajoute une opération à la main (espèces) dans **Corriger ou ajouter une opération**, en bas de Ce mois-ci",
             "active **Ajouter les dépenses communes du foyer** pour la vue d'ensemble (ta part n'est comptée qu'une fois)",
         ],
         "En octobre : Revenus 3 120 €, Dépenses 1 480 €, Épargne 300 € → Différence 1 340 €. Tu vois que « Alimentation » monte de 12 % : tu ouvres le groupe pour voir quelle catégorie.",
@@ -370,7 +371,7 @@ with tab_scenarios:
         [
             "**Les dépenses** : le budget suit l'argent. Carte du commun → **🏠 Notre foyer**. Bourso ou compte pro → **👤 Moi**. Catégorie *Voyages*, *Restaurants & bars*…",
             "**Les remboursements** : un virement d'ami sur Bourso → **Ça compte pour : 👤 Moi** (ou 🏠 Notre foyer si c'était une dépense du commun), catégorie **Remboursement**.",
-            "**Le liquide** : **👤 Mon budget → Transactions → ➕ Ajouter**, en revenu, catégorie **Remboursement**. Quand tu t'en sers, saisis la dépense du même montant.",
+            "**Le liquide** : **👤 Mon budget → Corriger ou ajouter une opération → ➕ Ajouter**, en revenu, catégorie **Remboursement**. Quand tu t'en sers, saisis la dépense du même montant.",
             "**Le projet** : page **🔎 Transactions**, période du séjour, coche les lignes, **Projet → Nouveau projet… « Vacances août »**, **Appliquer**.",
         ],
         "Tes dépenses du mois baissent du montant remboursé et tes revenus ne bougent pas. Le tableau **Coût des projets** (en haut de Transactions) donne le coût net du séjour : par exemple 1 100 € dépensés − 450 € remboursés = 650 €.",
@@ -459,7 +460,7 @@ with tab_scenarios:
         "💵 Une dépense en espèces",
         "Tu paies 15 € en espèces : aucun relevé ne la contiendra.",
         [
-            "**👤 Mon budget → Transactions** : clique sur **➕ Ajouter une transaction**, remplis la ligne, **Enregistrer**.",
+            "**👤 Mon budget → Corriger ou ajouter une opération** (en bas de Ce mois-ci) : clique sur **➕ Ajouter une transaction**, remplis la ligne, **Enregistrer**.",
         ],
         "C'est le seul cas où tu saisis à la main une dépense perso : tout le reste vient des relevés.",
     )
@@ -530,6 +531,12 @@ with tab_lexicon:
         """
 | Mot | Ce que ça veut dire |
 |---|---|
+| **Ce qui est rentré** | L'argent qui arrive vraiment chez toi dans le mois (remplace « Revenus », « Rentrées »). Dans Mon budget, il compte ce que Phi Rising t'a rapporté. |
+| **Ce qui est sorti** | L'argent dépensé, moins ce qu'on t'a remboursé (remplace « Dépenses », « Sorties »). Un mois où Phi Rising a coûté de l'argent, ce montant est ici. |
+| **Mis de côté** | L'argent envoyé sur le Livret (remplace « Épargne »). Toujours à toi, mais plus disponible pour le mois. |
+| **Gagné / perdu** | Rentré − sorti − mis de côté (remplace « Différence », « Solde »). L'app écrit « 220 € perdus » plutôt que « −220 € ». |
+| **Au début / à la fin du mois** | Ce que tu as au 1er du mois, puis au dernier jour (remplace « Reste mois précédent », « Total fin du mois »). |
+| **Ce que l'activité t'a rapporté** | Payé par les clients − URSSAF − frais (remplace « Bénéfice »). S'il est négatif, l'app écrit « a coûté ». |
 | **Payé avec** | Le compte d'où vient la ligne (le relevé où elle apparaît). Tu ne le changes pas. |
 | **Ça compte pour** | Le budget où la ligne compte : Notre foyer, Moi, Phi Rising ou Booth in Lyon. Une ligne n'en a qu'un. |
 | **Remboursement** | Une rentrée qui rend une avance (vacances, resto entre amis). Elle réduit tes dépenses au lieu de compter comme un revenu. |
@@ -546,7 +553,6 @@ with tab_lexicon:
 | **Ta part du foyer** ↘️ | Ton virement mensuel au compte commun. C'est une rentrée du foyer et ta dépense « Loyer » dans Mon budget. |
 | **Ne pas compter dans le mois** | Une opération ponctuelle et importante, sortie du budget courant mais gardée dans le solde. |
 | **Contrôle des comptes** | La vérification que les opérations de l'app expliquent la variation réelle du solde de la banque. |
-| **Bénéfice (Phi Rising)** | CA − URSSAF − dépenses. Il compte comme revenu dans Mon budget. |
 | **URSSAF** | Les cotisations de micro-entrepreneur, estimées au taux de chaque catégorie de revenu. |
 | **Simulateur** | Un calculateur pour prévoir ce qu'il te restera, sans rien enregistrer. |
 | **Importée / saisie à la main** | Une opération venue d'un relevé, ou notée par toi. Une saisie est rattachée au relevé correspondant. |

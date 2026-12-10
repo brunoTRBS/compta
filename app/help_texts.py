@@ -85,23 +85,21 @@ date choisie. Les paiements déjà présents ne sont pas recréés.
 """,
     # ------------------------------------------------------------------ budget perso
     "perso_page": """
-**Ton budget personnel** : revenus, dépenses et épargne de **ton** argent (compte perso, Livret,
-et ta part du foyer).
+**Ton budget personnel** : ton argent à toi (compte perso, Livret, et ta part du foyer).
 
-Trois onglets : **Transactions** (corriger), **Vue mensuelle** (le bilan du mois) et
-**Vue globale** (plusieurs mois).
+Deux onglets : **Ce mois-ci** (le mois raconté du début à la fin) et **Cette année et évolution**
+(chaque mois de l'année, et comment chaque catégorie évolue).
 
-Tes revenus comptent le **bénéfice de Phi Rising**, les virements reçus de Booth in Lyon et les
-retraits du Livret. Un virement vers le Livret compte comme **Épargne**.
+**Ce qui est rentré** compte ce que **Phi Rising t'a rapporté**, les virements reçus de Booth in
+Lyon et les retraits du Livret. Un virement vers le Livret est **mis de côté**.
 """,
     "perso_transactions": """
-**Les opérations du mois**, en deux tableaux : dépenses (↓) et revenus (↑).
+**Les opérations du mois** (ou de toute l'année), en deux tableaux : sorties (↓) et rentrées (↑).
 
 Tu peux **corriger** un libellé, un montant ou une catégorie, **ajouter** une opération à la main
-(espèces) et **supprimer**. **⚡ Catégoriser auto** applique les règles aux lignes sans catégorie.
+(espèces) et **supprimer**. **⚡ Classer avec les règles** range les lignes sans catégorie.
 
 Les relevés importés arrivent tout seuls : n'ajoute à la main que ce qui n'est sur aucun relevé.
-Pour chercher dans tous les budgets, utilise la page **Transactions**.
 """,
     "virement": """
 **Un virement entre deux de tes comptes** n'est ni une dépense ni un revenu : il déplace de
@@ -112,21 +110,27 @@ côté, ils arrivent dans **À classer**. Si tu en saisis un ici, fais-le **avan
 sinon il fera doublon.
 """,
     "perso_mensuelle": """
-**Le bilan du mois.**
+**Le mois, du début à la fin.**
 
-- **Revenus** : tes revenus + le bénéfice de Phi Rising + les virements reçus.
-- **Dépenses** : tes dépenses du mois, hors épargne.
-- **Épargne** : la catégorie Épargne + les virements vers le Livret.
-- **Différence** : revenus − dépenses − virements vers le Livret.
-- **Reste mois précédent** et **Total fin du mois** : le cumul depuis le début du suivi.
+Au début du mois + **ce qui est rentré** − **ce qui est sorti** − **mis de côté** = à la fin du mois.
 
-Plus bas, **Où part l'argent** détaille les dépenses.
+- **Ce qui est rentré** : tes rentrées, ce que Phi Rising t'a rapporté, les virements reçus de
+  Booth in Lyon ou du Livret.
+- **Ce qui est sorti** : tes dépenses, moins ce qu'on t'a remboursé. Un mois où Phi Rising a
+  coûté de l'argent, ce montant est ici.
+- **Mis de côté** : les virements vers le Livret et la catégorie Épargne.
+
+Sous chaque chiffre, **D'où vient ce chiffre ?** donne le détail.
 """,
     "perso_globale": """
-**Plusieurs mois d'un coup.** Choisis une période : tu obtiens les dépenses et les revenus par
-catégorie et par mois (un tableau croisé), et la courbe revenus / dépenses.
+**L'année, mois par mois.**
 
-Pratique pour repérer une catégorie qui grossit ou comparer deux périodes.
+Les barres montrent ce que tu avais à la fin de chaque mois, avec ce que tu as gagné ou perdu
+dans le mois. Les cartes montrent chaque catégorie de dépense : le pourcentage compare le dernier
+mois à ta moyenne des 3 mois d'avant (la ligne pointillée).
+
+Tout en bas, **les tableaux détaillés** (catégorie par mois et rentrées / sorties) se déplient,
+sur l'année ou sur une période au choix.
 """,
     "repartition": """
 **Où part l'argent.** Les barres montrent tes dépenses **par groupe** (Logement, Alimentation…),

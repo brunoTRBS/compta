@@ -26,7 +26,7 @@ st.markdown("""
 |----|------|----------------|
 | Chaque semaine | 🔄 **Importer** | Déposer les relevés des banques (et synchroniser Stripe) |
 | Chaque semaine | 📥 **À classer** | Les lignes qui attendent un geste, et le contrôle des comptes |
-| Mes budgets | 👤 **Mon budget** | Tes revenus, tes dépenses, ce qu'il te reste |
+| Mes budgets | 👤 **Mon budget** | Ce qui est rentré, ce qui est sorti, ce que tu as mis de côté, ce qu'il te reste |
 | Mes budgets | 🏠 **Budget du foyer** | Le compte commun : rentrées, dépenses communes |
 | Mes budgets | 💼 **Phi Rising** · 📸 **Booth in Lyon** | Chiffre d'affaires, URSSAF, bénéfice, et un simulateur pour les mois à venir |
 | Mes budgets | 🧮 **Tout ensemble** | Tous les budgets côte à côte |
