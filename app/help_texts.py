@@ -176,39 +176,40 @@ Décoche **Ne pas compter dans le mois** pour en remettre une dans le budget. L'
 """,
     # ------------------------------------------------------------------ pro
     "pro_page": """
-**Une activité pro** (micro-entreprise) : chiffre d'affaires, cotisations URSSAF, dépenses et
-bénéfice. Tu peux importer le relevé de la banque (Hello Bank) ou saisir à la main, avec la
-synchro Stripe.
+**Une activité pro** (micro-entreprise) : ce que les clients paient, l'URSSAF, les frais, et ce que
+l'activité t'a rapporté. Les opérations arrivent par le relevé (Hello Bank), Stripe ou la saisie à
+la main.
 
-Cinq onglets : **Transactions**, **Virement**, **Vue mensuelle**, **Vue globale** et
-**Simulateur** (prévoir les mois à venir).
+Cinq onglets : **Ce mois-ci**, **Cette année et évolution**, **Opérations**, **Virement** et
+**Et si… (simulateur)**.
 """,
     "pro_transactions": """
 **Les opérations de l'activité**, en dépenses (↓) et revenus (↑). Corrige, ajoute ou supprime.
 
-Le **CA** vient des paiements Stripe et des virements clients.
+Les paiements clients viennent de Stripe et des virements clients.
 **⚡ Catégoriser auto** applique les règles aux lignes sans catégorie.
 
-Tes virements vers ton perso ne sont **pas des dépenses** de l'activité. S'ils apparaissent sur ton
+Tes virements vers ton perso ne sont **pas des frais** de l'activité. S'ils apparaissent sur ton
 relevé BoursoBank, **À classer** crée l'écriture côté pro pour toi.
 """,
     "pro_mensuelle": """
-**Le bilan du mois de l'activité.**
+**Le mois de l'activité, en une phrase et 4 barres.**
 
-- **CA brut** : le chiffre d'affaires encaissé.
-- **URSSAF** : **estimée** au taux de chaque catégorie de revenu, dès qu'un client paie. Quand
-  l'URSSAF prélève (le mois suivant), le montant **prélevé** remplace l'estimation.
-- **Dépenses** : les charges du mois.
-- **Bénéfices** : CA − URSSAF − dépenses.
+- **Payé par les clients** : l'argent encaissé.
+- **URSSAF** : **estimée** au taux de chaque catégorie, dès qu'un client paie. Quand l'URSSAF
+  prélève (le mois suivant), le montant **prélevé** remplace l'estimation.
+- **Frais de l'activité** : ce que l'activité a coûté.
+- **Ce que l'activité t'a rapporté** : payé − URSSAF − frais.
 
-Dessous : les dépenses par catégorie (avec la variation) et les revenus par catégorie, avec
-l'URSSAF et le CA net.
+Sur le mois en cours : **Combien tu peux te verser** (compte pro − URSSAF pas encore prélevée −
+frais fixes − coussin de 250 €) et la **Cagnotte URSSAF**.
 """,
     "pro_globale": """
-**Plusieurs mois ou l'année complète** : revenus, dépenses et courbe par catégorie et par mois.
+**L'année mois par mois** : ce que les clients ont payé et ce que l'activité t'a rapporté,
+comparés à l'année d'avant, tes revenus par catégorie et le plafond de la micro-entreprise.
 
-Une alerte s'affiche si le **CA dépasse le seuil de la micro-entreprise** sur l'année : dans ce
-cas, consulte un expert-comptable.
+Les tableaux par catégorie et par mois (année ou période au choix) sont en bas, dans
+« Voir les tableaux détaillés ».
 """,
     "pro_simulateur": """
 **Un calculateur pour prévoir tes mois à venir.** Ajoute des prestations (mois, type de revenu,

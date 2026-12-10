@@ -39,6 +39,8 @@ REIMBURSEMENT_CATEGORY = "Remboursement"
 # Catégorie des frais Stripe (dépense pro) : déduits du chiffre d'affaires.
 STRIPE_FEES_CATEGORY = "Frais Stripe"
 JOINT_OWN_NAME_PATTERNS = ("CHARLOTTE PARIS", "PARIS CHARLOTTE")
+# Ce qu'on laisse toujours sur un compte pro avant de se verser quelque chose (« Tu peux te verser »).
+SAFETY_CUSHION = 250.0
 
 # Virement mensuel reçu sur le compte commun → dépense dans le budget perso.
 # Le revenu correspondant est déjà compté dans le bénéfice Phi Rising.

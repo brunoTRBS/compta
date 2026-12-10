@@ -128,7 +128,7 @@ with tab_routine:
     st.markdown(
         """
 - **🔄 Importer → Stripe** : synchronise les paiements du mois pour chaque activité.
-- **💼 Phi Rising / 📸 Booth in Lyon → Vue mensuelle** : contrôle le CA, l'URSSAF estimée et le bénéfice.
+- **💼 Phi Rising / 📸 Booth in Lyon → Ce mois-ci** : ce que les clients ont payé, l'URSSAF, les frais, ce que l'activité t'a rapporté, et **combien tu peux te verser**.
 - **🧮 Simulateur** (dans chaque activité) : prévois les mois à venir.
 - Ta **part du foyer** et tes virements entre comptes ne se saisissent pas à la main : ils arrivent par les relevés.
 """
@@ -220,17 +220,18 @@ with tab_pages:
         "💼 Phi Rising / 📸 Booth in Lyon — les activités",
         "Piloter une micro-entreprise : CA, cotisations URSSAF, dépenses, bénéfice, et prévoir les mois à venir.",
         [
-            "5 onglets : Transactions · Virement · Vue mensuelle · Vue globale · **Simulateur**",
-            "**Vue mensuelle** : CA brut, URSSAF, Dépenses, Bénéfices (avec le % de marge)",
-            "dépenses par catégorie (avec variation) ; revenus par catégorie avec URSSAF et CA net",
-            "**Vue globale** : alerte si le CA dépasse le seuil de la micro-entreprise",
+            "5 onglets : **Ce mois-ci** · **Cette année et évolution** · Opérations · Virement · **Et si… (simulateur)**",
+            "**Ce mois-ci** : une phrase et 4 barres (payé par les clients, URSSAF, frais, ce que l'activité t'a rapporté)",
+            "**Combien tu peux te verser** : le compte pro, moins l'URSSAF pas encore prélevée, les frais fixes du mois prochain et un coussin de 250 €",
+            "**Cagnotte URSSAF** : les mois estimés, pas encore prélevés",
+            "**Cette année** : l'évolution mois par mois, tes revenus par catégorie, le plafond de la micro-entreprise, et les tableaux détaillés",
         ],
         [
             "synchronise **Stripe** (page Importer) pour les paiements clients",
             "ajoute à la main les virements clients et les charges, ou importe le relevé (Hello Bank)",
             "utilise le **Simulateur** pour prévoir ce qu'il te restera",
         ],
-        "Phi Rising en octobre : CA brut 2 400 € (BNC), URSSAF 672 €, dépenses 180 € → bénéfice 1 548 €. Ce bénéfice est aussi compté dans les revenus de Mon budget.",
+        "Phi Rising en octobre : les clients ont payé 2 400 € (BNC), URSSAF 672 €, frais 180 € → l'activité t'a rapporté 1 548 €. Ce montant est aussi compté dans Mon budget.",
     )
     _page(
         "🧮 Simulateur (dans chaque activité)",
