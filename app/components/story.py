@@ -1,4 +1,4 @@
-"""Les briques communes des pages budget : la phrase du mois, l'escalier, les cartes « D'où vient
+"""Les briques communes des pages budget : la phrase du mois, les barres du mois, les cartes « D'où vient
 ce chiffre ? », les barres simples et le choix du mois.
 
 Une couleur par idée, la même partout : bleu = ce qui rentre, orange = ce qui sort,
@@ -14,27 +14,19 @@ import streamlit as st
 
 from src.logic.wording import WHERE_FROM, eur, month_name
 
-# (clair, sombre) : lisibles sur fond blanc comme sur fond sombre
-_COLORS: dict[str, tuple[str, str]] = {
-    "blue": ("#1F5FBF", "#6EA8FF"),
-    "orange": ("#B8520E", "#F0915A"),
-    "green": ("#3F7368", "#6CC2AE"),
-    "level": ("#4A4843", "#C9C5BB"),
-    "muted": ("#BDB8AC", "#5E5C57"),
+# Des teintes moyennes, lisibles sur fond clair comme sur fond sombre (la détection du thème
+# n'est pas fiable au premier affichage : les couleurs changeaient après le premier clic)
+_COLORS: dict[str, str] = {
+    "blue": "#3D7DD8",
+    "orange": "#D9661A",
+    "green": "#2E9C7F",
+    "level": "#8A867D",
+    "muted": "#B5B0A5",
 }
 
 
-def is_dark() -> bool:
-    """Thème sombre de Streamlit (clair si l'information n'est pas disponible)."""
-    try:
-        return st.context.theme.type == "dark"
-    except Exception:
-        return False
-
-
 def color(name: str) -> str:
-    light, dark = _COLORS[name]
-    return dark if is_dark() else light
+    return _COLORS[name]
 
 
 _COLORED = re.compile(r"\*\*:(\w+)\[(.+?)\]\*\*")
@@ -44,7 +36,7 @@ _BOLD = re.compile(r"\*\*(.+?)\*\*")
 def _to_html(markdown: str) -> str:
     """Le petit sous-ensemble markdown des phrases (**gras**, **:couleur[texte]**) en HTML."""
     html = _COLORED.sub(
-        lambda m: f'<strong style="color:{color(m.group(1)) if m.group(1) in _COLORS else "inherit"}">'
+        lambda m: f'<strong style="color:{_COLORS.get(m.group(1), "inherit")}">'
                   f"{m.group(2)}</strong>",
         markdown,
     )
@@ -76,41 +68,31 @@ _STEP_COLOR = {"level": "level", "in": "blue", "out": "orange", "saved": "green"
 
 
 def staircase(steps: list[Step], key: str) -> None:
-    """L'escalier : où tu en étais, ce qui monte, ce qui descend, où tu arrives."""
-    bases, heights, texts, colors = [], [], [], []
-    level = 0.0
-    for step in steps:
-        if step.kind == "level":
-            level = step.amount
-            bases.append(0.0)
-            heights.append(step.amount)
-            texts.append(eur(step.amount) if step.amount >= 0 else f"− {eur(step.amount)}")
-        else:
-            delta = step.amount if step.kind == "in" else -step.amount
-            bases.append(min(level, level + delta))
-            heights.append(abs(delta))
-            texts.append(f"{'+' if delta >= 0 else '−'} {eur(delta)}")
-            level += delta
-        colors.append(color(_STEP_COLOR[step.kind]))
-
+    """Les barres du mois, toutes posées sur la même ligne : où tu en étais, ce qui est rentré,
+    ce qui est sorti, ce qui est mis de côté, où tu arrives."""
+    signs = {"level": "", "in": "+ ", "out": "− ", "saved": "− "}
+    texts = [
+        (f"− {eur(s.amount)}" if s.kind == "level" and s.amount < 0 else f"{signs[s.kind]}{eur(s.amount)}")
+        for s in steps
+    ]
+    top = max([abs(s.amount) for s in steps] + [1.0])
     fig = go.Figure(go.Bar(
         x=[s.label for s in steps],
-        y=heights,
-        base=bases,
-        marker={"color": colors},
+        y=[s.amount for s in steps],
+        marker={"color": [color(_STEP_COLOR[s.kind]) for s in steps]},
         text=texts,
         textposition="outside",
         cliponaxis=False,
         hoverinfo="skip",
         width=0.55,
     ))
+    low = min([s.amount for s in steps] + [0.0])
     fig.update_layout(
-        height=330,
-        margin={"l": 8, "r": 8, "t": 30, "b": 8},
+        height=280,
+        margin={"l": 8, "r": 8, "t": 28, "b": 8},
         showlegend=False,
-        yaxis={"visible": False},
+        yaxis={"visible": False, "range": [low * 1.15, top * 1.15]},
         xaxis={"tickfont": {"size": 14}},
-        uniformtext={"minsize": 13},
         font={"size": 15},
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
@@ -189,14 +171,16 @@ def month_picker(key: str, first: tuple[int, int], last: tuple[int, int] | None 
         if start <= target <= end:
             st.session_state[state] = target
 
-    col_prev, col_month, col_next = st.columns([1, 4, 1])
-    col_prev.button("‹", key=f"{key}_prev", help="Mois précédent", on_click=shift, args=(-1,),
+    col_prev, col_month, col_next, _ = st.columns([2, 3, 2, 4])
+    col_prev.button("‹ Mois précédent", key=f"{key}_prev", on_click=shift, args=(-1,),
                     disabled=st.session_state[state] <= start, width="stretch")
     col_month.selectbox(
         "Mois affiché", options, key=state, label_visibility="collapsed",
         format_func=lambda i: f"{month_name(i % 12 + 1, capitalize=True)} {i // 12}",
     )
-    col_next.button("›", key=f"{key}_next", help="Mois suivant", on_click=shift, args=(1,),
-                    disabled=st.session_state[state] >= end, width="stretch")
+    at_end = st.session_state[state] >= end
+    col_next.button("Mois suivant ›", key=f"{key}_next", on_click=shift, args=(1,),
+                    disabled=at_end, width="stretch",
+                    help="C'est le mois en cours : il n'y a pas encore de mois suivant." if at_end else None)
     index = st.session_state[state]
     return index // 12, index % 12 + 1

@@ -301,7 +301,7 @@ def _render_year() -> None:
     tab_help("perso_globale")
     today = date.today()
     years = list(range(today.year, _DATA_FIRST[0] - 1, -1))
-    year = st.selectbox("Année", years, key="perso_year")
+    year = st.columns([2, 7])[0].selectbox("Année", years, key="perso_year")
     last_month = today.month if year == today.year else 12
     stories = budget.year(year, last_month)
 
