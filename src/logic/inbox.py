@@ -28,9 +28,10 @@ from src.config import (
     HOUSEHOLD_PARTICIPATION_CATEGORY,
     IGNORED_CATEGORY,
     JOINT_ACCOUNT_NAME,
+    URSSAF_PAID_CATEGORY,
     BusinessId,
 )
-from src.logic.categories import resolve_category
+from src.logic.categories import PRO_SCOPES, resolve_category
 from src.logic.categorizer import apply_rules
 from src.logic.household import (
     KIND_PARTICIPATION,
@@ -127,6 +128,22 @@ _DETAIL_COLUMNS = [COL_PROJECT, COL_PATTERN, COL_OFF_MONTH, COL_BANK_LABEL, COL_
 
 def account_label(account: dict[str, Any]) -> str:
     return f"{account['name']} ({account.get('institution') or '?'})"
+
+
+def is_urssaf_payment(tx: dict[str, Any]) -> bool:
+    """Un prélèvement URSSAF sur le compte d'une activité pro (libellé de la banque ou affiché)."""
+    text = f"{tx.get('raw_label') or ''} {tx.get('label') or ''}".upper()
+    return (
+        str(tx.get("business_id")) in PRO_SCOPES
+        and float(tx.get("amount") or 0) < 0
+        and "URSSAF" in text
+    )
+
+
+def ignored_category(tx: dict[str, Any]) -> str:
+    """La catégorie d'une ligne « Ne pas compter » : « URSSAF prélevée » pour un prélèvement URSSAF
+    d'une activité pro, sinon « À ne pas compter »."""
+    return URSSAF_PAID_CATEGORY if is_urssaf_payment(tx) else IGNORED_CATEGORY
 
 
 def inbox_rows(df: pl.DataFrame) -> pl.DataFrame:
@@ -331,14 +348,17 @@ def plan_inbox_changes(
         if label and label != tx["label"]:
             fields["label"] = label
 
-        # --- ne pas compter (déjà comptée ailleurs : l'URSSAF payée par exemple) ----------
+        # --- ne pas compter (déjà comptée ailleurs) ----------------------------------------
         if affectation == IGNORED:
-            fields.update({"category": IGNORED_CATEGORY, "needs_review": False})
+            # Un prélèvement URSSAF d'une activité pro devient « URSSAF prélevée » : il remplace
+            # l'estimation du mois qu'il paie au lieu de disparaître des calculs.
+            ignored_as = ignored_category(tx)
+            fields.update({"category": ignored_as, "needs_review": False})
             plan.updates.append({"id": tx["id"], **fields})
             pattern = (row.get(COL_PATTERN) or "").strip()
             if row.get(COL_RULE) and pattern:
                 plan.rules.append(
-                    build_rule(pattern, IGNORED_CATEGORY, tx["business_id"], direction, None)
+                    build_rule(pattern, ignored_as, tx["business_id"], direction, None)
                 )
             continue
 

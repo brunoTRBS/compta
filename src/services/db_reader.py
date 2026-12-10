@@ -13,14 +13,14 @@ from typing import Literal
 import polars as pl
 import streamlit as st
 
-from src.config import IGNORED_CATEGORY
+from src.config import IGNORED_CATEGORY, URSSAF_PAID_CATEGORY
 from src.services.supabase import get_supabase
 
 _CACHE_TTL = 300
 
 _TXN_COLS = (
     "id,date,amount,label,source,business_id,category,is_income,external_id,created_at,"
-    "account_id,is_transfer,transfer_group_id,needs_review,raw_label,bank_category,is_exceptional,project,counts_next_month"
+    "account_id,is_transfer,transfer_group_id,needs_review,raw_label,bank_category,is_exceptional,project,counts_next_month,urssaf_month"
 )
 _TXN_LIMIT = 50_000
 # Supabase plafonne une réponse à 1 000 lignes (réglage « Max rows ») : au-delà, les
@@ -47,6 +47,7 @@ _TXN_SCHEMA: dict[str, type[pl.DataType]] = {
     "is_exceptional": pl.Boolean,
     "project": pl.Utf8,
     "counts_next_month": pl.Boolean,
+    "urssaf_month": pl.Date,
 }
 
 
@@ -94,9 +95,26 @@ def read_transactions(
         return pl.DataFrame(schema=_TXN_SCHEMA)
     df = _cast_transactions(pl.DataFrame(data, infer_schema_length=None))
     if not include_transfers:
-        # Les lignes « à ne pas compter » (URSSAF déjà calculée…) sortent des budgets
-        df = df.filter(pl.col("category").fill_null("") != IGNORED_CATEGORY)
+        # Les lignes « à ne pas compter » sortent des budgets, et les prélèvements URSSAF aussi :
+        # ils remplacent l'URSSAF estimée (voir src/logic/urssaf_paid.py), ce n'est pas une
+        # dépense de plus. Ils restent dans le solde des comptes (include_transfers=True).
+        df = df.filter(~pl.col("category").fill_null("").is_in([IGNORED_CATEGORY, URSSAF_PAID_CATEGORY]))
     return df
+
+
+@st.cache_data(ttl=_CACHE_TTL)
+def read_urssaf_payments(business_id: str | None = None) -> pl.DataFrame:
+    """Les vrais prélèvements URSSAF (catégorie « URSSAF prélevée »), toutes dates."""
+    q = (
+        get_supabase().table("transactions").select(_TXN_COLS)
+        .eq("category", URSSAF_PAID_CATEGORY)
+    )
+    if business_id is not None:
+        q = q.eq("business_id", business_id)
+    data = _fetch_pages(q.order("date", desc=True))
+    if not data:
+        return pl.DataFrame(schema=_TXN_SCHEMA)
+    return _cast_transactions(pl.DataFrame(data, infer_schema_length=None))
 
 
 @st.cache_data(ttl=_CACHE_TTL)
@@ -330,8 +348,15 @@ def invalidate_cache() -> None:
 # ---------------------------------------------------------------------------
 
 def _cast_transactions(df: pl.DataFrame) -> pl.DataFrame:
-    """Applique les types Polars corrects sur un DataFrame de transactions brut."""
+    """Applique les types Polars corrects sur un DataFrame de transactions brut.
+
+    Une colonne absente de la réponse (ancienne ligne, test) est ajoutée vide.
+    """
+    missing = [name for name in _TXN_SCHEMA if name not in df.columns]
+    if missing:
+        df = df.with_columns(pl.lit(None, dtype=pl.Utf8).alias(name) for name in missing)
     return df.with_columns(
+        pl.col("urssaf_month").cast(pl.Utf8).str.to_date("%Y-%m-%d", strict=False),
         pl.col("date").str.to_date("%Y-%m-%d"),
         pl.col("amount").cast(pl.Float64),
         pl.col("is_income").cast(pl.Boolean),

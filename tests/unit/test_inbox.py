@@ -391,27 +391,43 @@ class TestRuleUpdates:
 
 
 class TestIgnored:
-    """« Ne pas compter » : l'URSSAF payée est déjà calculée, la ligne sort des budgets."""
+    """« Ne pas compter » : la ligne sort des budgets. Un prélèvement URSSAF d'une activité pro
+    devient « URSSAF prélevée » : il remplace l'estimation du mois qu'il paie."""
 
     URSSAF = _op("urssaf", "FACTURE CARTE DU 011025 URSSAF RA VENISSIEUX", -560.0,
                  business_id="phi_rising", account_id="acc-phi")
+    OTHER = _op("other", "REGULARISATION BANQUE", -12.0, business_id="phi_rising", account_id="acc-phi")
 
-    def test_ignored_line_gets_the_reserved_category(self):
-        from src.config import IGNORED_CATEGORY
+    def test_urssaf_payment_becomes_urssaf_paid(self):
+        from src.config import URSSAF_PAID_CATEGORY
         from src.logic.inbox import IGNORED
 
         plan = _plan(self.URSSAF, **{COL_COUNTS_FOR: AFFECTATIONS[IGNORED]})
-        assert plan.updates == [{"id": "urssaf", "category": IGNORED_CATEGORY, "needs_review": False}]
+        assert plan.updates == [{"id": "urssaf", "category": URSSAF_PAID_CATEGORY, "needs_review": False}]
         assert plan.errors == [] and plan.legs == []
 
-    def test_rule_remembers_it_for_the_next_statements(self):
+    def test_other_line_gets_the_reserved_category(self):
         from src.config import IGNORED_CATEGORY
+        from src.logic.inbox import IGNORED
+
+        plan = _plan(self.OTHER, **{COL_COUNTS_FOR: AFFECTATIONS[IGNORED]})
+        assert plan.updates == [{"id": "other", "category": IGNORED_CATEGORY, "needs_review": False}]
+
+    def test_urssaf_on_a_personal_account_is_just_ignored(self):
+        from src.config import IGNORED_CATEGORY
+        from src.logic.inbox import ignored_category
+
+        tx = {"label": "PRLV URSSAF", "amount": -50.0, "business_id": "personal"}
+        assert ignored_category(tx) == IGNORED_CATEGORY
+
+    def test_rule_remembers_it_for_the_next_statements(self):
+        from src.config import URSSAF_PAID_CATEGORY
         from src.logic.inbox import IGNORED
 
         plan = _plan(self.URSSAF, **{COL_COUNTS_FOR: AFFECTATIONS[IGNORED], COL_RULE: True,
                                      COL_PATTERN: "URSSAF"})
         rule = plan.rules[0]
-        assert (rule["pattern"], rule["category"]) == ("URSSAF", IGNORED_CATEGORY)
+        assert (rule["pattern"], rule["category"]) == ("URSSAF", URSSAF_PAID_CATEGORY)
         assert rule["business_id"] == "phi_rising" and rule["target_business_id"] is None
 
     def test_choice_is_offered_in_the_list(self):

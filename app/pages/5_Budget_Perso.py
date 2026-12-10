@@ -34,6 +34,7 @@ from src.logic.consolidated import personal_income_from_transfers, personal_savi
 from src.logic.personal_story import PersonalBudget, month_sentence, year_sentence
 from src.logic.revenue import aggregate_monthly_from_df, monthly_benefice, pivot_by_category_month
 from src.logic.trends import CategoryTrend, category_trends, recent_changes
+from src.logic.urssaf_paid import paid_by_month
 from src.logic.wording import (
     INCOME,
     MONTHS_SHORT,
@@ -49,6 +50,7 @@ from src.services.db_reader import (
     read_accounts,
     read_categories,
     read_transactions,
+    read_urssaf_payments,
 )
 from src.services.supabase import bulk_update_categories, fetch_categorization_rules
 
@@ -66,6 +68,8 @@ try:
     # Ce que Phi Rising t'a rapporté compte dans tes rentrées (micro-entreprise : pas de séparation
     # entre bénéfice pro et argent perso). Booth in Lyon n'y entre que par un virement.
     phi_all = read_transactions(business_id=str(BusinessId.PHI_RISING))
+    # Les vrais prélèvements URSSAF remplacent l'estimation du mois qu'ils paient
+    phi_urssaf_paid = paid_by_month(read_urssaf_payments(business_id=str(BusinessId.PHI_RISING)))
     # Virements inclus : ceux reçus de Booth in Lyon ou du Livret, et ceux vers le Livret
     all_with_transfers = read_transactions(include_transfers=True)
     accounts_df = read_accounts()
@@ -75,7 +79,7 @@ except Exception as exc:
 
 budget = PersonalBudget(
     personal_all,
-    monthly_benefice(phi_all, BusinessId.PHI_RISING),
+    monthly_benefice(phi_all, BusinessId.PHI_RISING, phi_urssaf_paid),
     personal_income_from_transfers(all_with_transfers, accounts_df),
     personal_savings_transfers(all_with_transfers, accounts_df),
     (float(PERSO_OPENING_BALANCE), *_FIRST_MONTH),

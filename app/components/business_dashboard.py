@@ -22,11 +22,13 @@ from src.logic.revenue import (
     compute_ytd_summary,
     pivot_by_category_month,
 )
+from src.logic.urssaf_paid import paid_by_month
 from src.services.db_reader import (
     invalidate_cache,
     read_accounts,
     read_categories,
     read_transactions,
+    read_urssaf_payments,
 )
 from src.services.supabase import bulk_update_categories, fetch_categorization_rules
 
@@ -94,13 +96,28 @@ def _render_monthly_view(business_id: BusinessId) -> None:
     period_label = f"{month_label} {year}"
 
     # --- Bilan ---
-    summary = compute_ytd_summary(df, business_id, year)
-    benefices = summary["ca"] - summary["cotisations"] - summary["expenses"]
+    # Le vrai prélèvement URSSAF (fait le mois suivant) remplace l'estimation de ce mois
+    try:
+        paid = paid_by_month(read_urssaf_payments(business_id=str(business_id))).get((year, month))
+    except Exception:
+        paid = None
+    summary = compute_ytd_summary(df, business_id, year, urssaf_paid=paid)
+    benefices = summary["net_margin"]
 
     st.subheader(f"Bilan — {period_label}")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("CA brut", f"{summary['ca']:,.2f} €")
-    c2.metric("URSSAF", f"{summary['cotisations']:,.2f} €")
+    if paid is not None:
+        c2.metric(
+            "URSSAF prélevée", f"{paid:,.2f} €",
+            help=f"Estimée à {summary['urssaf_estimated']:,.2f} € ; le vrai prélèvement la remplace.",
+        )
+    else:
+        c2.metric(
+            "URSSAF estimée", f"{summary['urssaf_estimated']:,.2f} €",
+            help="Pas encore prélevée : l'URSSAF prélève le mois suivant. Le montant prélevé "
+                 "remplacera cette estimation.",
+        )
     c3.metric("Dépenses", f"{summary['expenses']:,.2f} €")
     c4.metric(
         "Bénéfices",
@@ -140,7 +157,7 @@ def _render_monthly_view(business_id: BusinessId) -> None:
         display_rev = pl.concat([rev_df, totals]).rename({
             "category": "Catégorie",
             "ca_brut": "CA Brut (€)",
-            "urssaf": "URSSAF (€)",
+            "urssaf": "URSSAF estimée (€)",
             "ca_net": "CA Net (€)",
             "pct_ca": "% CA net",
         })
@@ -150,7 +167,7 @@ def _render_monthly_view(business_id: BusinessId) -> None:
             hide_index=True,
             column_config={
                 "CA Brut (€)": st.column_config.NumberColumn(format="%.2f €"),
-                "URSSAF (€)": st.column_config.NumberColumn(format="%.2f €"),
+                "URSSAF estimée (€)": st.column_config.NumberColumn(format="%.2f €"),
                 "CA Net (€)": st.column_config.NumberColumn(format="%.2f €"),
                 "% CA net": st.column_config.NumberColumn(format="%.1f %%"),
             },

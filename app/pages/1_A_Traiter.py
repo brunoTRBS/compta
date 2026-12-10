@@ -24,7 +24,6 @@ from src.logic.inbox import (
     COL_COUNTS_FOR,
     COL_DATE,
     COL_FROM,
-    COL_LABEL,
     COL_OFF_MONTH,
     COL_PATTERN,
     COL_PROJECT,
@@ -172,7 +171,7 @@ else:
                 options=list(AFFECTATIONS.values()), required=True,
                 help="Le budget où cette ligne compte. Par défaut : celui du compte. "
                      "« Ne pas compter » : la ligne reste dans le solde mais sort des budgets "
-                     "(par exemple l'URSSAF, déjà calculée).",
+                     "(un prélèvement URSSAF du compte pro devient « URSSAF prélevée »).",
             ),
             COL_CATEGORY: st.column_config.SelectboxColumn(options=category_options),
             COL_RULE: st.column_config.CheckboxColumn(

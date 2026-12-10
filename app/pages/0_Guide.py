@@ -357,13 +357,13 @@ with tab_scenarios:
         "La dépense compte dans **Mon budget** et ne baisse pas le bénéfice de Phi Rising (qui compte déjà comme revenu chez toi) : elle n'est comptée qu'une fois.",
     )
     _scenario(
-        "🧾 L'URSSAF payée depuis le compte pro",
-        "Chaque mois, ton relevé pro contient un paiement « URSSAF ». Le montant est déjà calculé par l'app : le compter aussi le ferait payer deux fois.",
+        "🧾 L'URSSAF prélevée sur le compte pro",
+        "Chaque mois, ton relevé pro contient un prélèvement « URSSAF ». Jusqu'à son arrivée, l'app estime l'URSSAF du mois à chaque paiement client. Le prélèvement paie le mois d'avant (déclaration mensuelle) : son montant remplace l'estimation de ce mois.",
         [
-            "Dans **À classer**, sur la ligne, change **Ça compte pour** en **⛔ Ne pas compter**.",
+            "Dans **À classer**, sur la ligne, choisis la catégorie **URSSAF prélevée** (ou change **Ça compte pour** en **⛔ Ne pas compter** : un prélèvement URSSAF y est rangé tout seul).",
             "Coche **Pareil la prochaine fois** (dans *Plus de détails*, vérifie le mot reconnu : « URSSAF »), puis **Enregistrer**.",
         ],
-        "La ligne reste dans le solde du compte (le contrôle des comptes reste ✅) mais n'entre dans aucun budget. Tu n'as pas besoin de la supprimer, et elle ne revient pas au prochain relevé : les prochains paiements URSSAF seront ignorés tout seuls.",
+        "La ligne reste dans le solde du compte (le contrôle des comptes reste ✅). Elle n'est pas une dépense de plus : sur la page de l'activité, l'URSSAF du mois d'avant passe d'« estimée » à « prélevée », et ce que l'activité t'a rapporté se corrige de l'écart.",
     )
     _scenario(
         "🏖️ Des vacances entre amis (avances et remboursements)",
@@ -541,7 +541,8 @@ with tab_lexicon:
 | **Ça compte pour** | Le budget où la ligne compte : Notre foyer, Moi, Phi Rising ou Booth in Lyon. Une ligne n'en a qu'un. |
 | **Remboursement** | Une rentrée qui rend une avance (vacances, resto entre amis). Elle réduit tes dépenses au lieu de compter comme un revenu. |
 | **Projet** | Une étiquette libre (« Vacances août ») posée sur des lignes de plusieurs comptes pour voir ce que le projet a coûté : dépensé − remboursé = coût net. |
-| **Ne pas compter** ⛔ | Une ligne déjà comptée ailleurs (l'URSSAF payée, par exemple). Elle reste dans le solde du compte mais sort des budgets. |
+| **Ne pas compter** ⛔ | Une ligne déjà comptée ailleurs. Elle reste dans le solde du compte mais sort des budgets. |
+| **URSSAF prélevée** | Le vrai prélèvement URSSAF du compte pro. Il paie le mois d'avant et remplace l'URSSAF estimée de ce mois : il n'est jamais compté deux fois. |
 | **Virement entre mes comptes** 🔁 | De l'argent déplacé entre deux de tes comptes : ni dépense ni revenu. **De** = d'où il part, **Vers** = où il arrive. |
 | **Catégorie** | Le type de dépense ou de revenu (Courses, Loyer, Salaire…). Chaque budget a sa liste, en grande partie commune. |
 | **Groupe** | Un regroupement de catégories (Logement, Alimentation, Transport…), pour lire les graphiques à deux niveaux. |
@@ -553,7 +554,7 @@ with tab_lexicon:
 | **Ta part du foyer** ↘️ | Ton virement mensuel au compte commun. C'est une rentrée du foyer et ta dépense « Loyer » dans Mon budget. |
 | **Ne pas compter dans le mois** | Une opération ponctuelle et importante, sortie du budget courant mais gardée dans le solde. |
 | **Contrôle des comptes** | La vérification que les opérations de l'app expliquent la variation réelle du solde de la banque. |
-| **URSSAF** | Les cotisations de micro-entrepreneur, estimées au taux de chaque catégorie de revenu. |
+| **URSSAF** | Les cotisations de micro-entrepreneur : estimées au taux de chaque catégorie de revenu dès qu'un client paie, puis remplacées par le montant prélevé. |
 | **Simulateur** | Un calculateur pour prévoir ce qu'il te restera, sans rien enregistrer. |
 | **Importée / saisie à la main** | Une opération venue d'un relevé, ou notée par toi. Une saisie est rattachée au relevé correspondant. |
 | **✨** | Une catégorie déjà proposée d'après tes choix passés. À vérifier d'un coup d'œil. |
@@ -616,8 +617,8 @@ with tab_help:
 - **Les projets** (« Mariage », « Maison ») ne sont pas des étiquettes : on ne peut pas encore voir ce qu'un projet a rapporté
   et coûté.
 - **La synchronisation bancaire automatique** : les relevés se déposent à la main (CSV).
-- **Le relevé du compte pro** (Hello Bank) se lit. L'URSSAF que tu paies est déjà dans le calcul du bénéfice : passe-la en
-  **⛔ Ne pas compter** (une fois, avec « Pareil la prochaine fois »). Les versements **Stripe** du relevé sont ton vrai chiffre
+- **Le relevé du compte pro** (Hello Bank) se lit. Le prélèvement URSSAF se range en **URSSAF prélevée**
+  (une fois, avec « Pareil la prochaine fois ») : il remplace l'URSSAF estimée du mois d'avant. Les versements **Stripe** du relevé sont ton vrai chiffre
   d'affaires encaissé : range-les en BNC avec « Pareil la prochaine fois ». Ils ne font doublon que si tu utilises aussi la
   synchro Stripe de la page Importer. Revolut (Booth in Lyon) ne s'importe pas encore.
 """

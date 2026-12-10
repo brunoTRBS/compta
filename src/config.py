@@ -28,6 +28,11 @@ JOINT_OWN_CARD = "3935"
 # par exemple l'URSSAF payée, dont le montant est calculé), mais reste dans le solde du compte.
 IGNORED_CATEGORY = "À ne pas compter"
 
+# Catégorie d'un vrai prélèvement URSSAF (sur le compte pro). Ce n'est pas une dépense de plus : il
+# remplace l'URSSAF estimée du mois qu'il paie. La déclaration est mensuelle, donc un prélèvement
+# paie par défaut le mois d'avant (colonne urssaf_month pour corriger une ligne).
+URSSAF_PAID_CATEGORY = "URSSAF prélevée"
+
 # Catégorie d'une rentrée qui rembourse une dépense avancée (vacances entre amis…) : elle réduit
 # les dépenses au lieu de compter comme un revenu.
 REIMBURSEMENT_CATEGORY = "Remboursement"

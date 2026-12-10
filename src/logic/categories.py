@@ -17,10 +17,11 @@ from src.config import (
     PARTICIPATION_CATEGORY,
     REIMBURSEMENT_CATEGORY,
     STRIPE_FEES_CATEGORY,
+    URSSAF_PAID_CATEGORY,
 )
 
-# Revenus pro : proposés seulement aux activités pro (taux URSSAF)
-PRO_ONLY_CATEGORIES = frozenset({"BNC", "BIC", "ND", "Évenement Privé"})
+# Proposées seulement aux activités pro : les revenus pro (taux URSSAF) et l'URSSAF prélevée
+PRO_ONLY_CATEGORIES = frozenset({"BNC", "BIC", "ND", "Évenement Privé", URSSAF_PAID_CATEGORY})
 
 # Catégories dont dépendent des calculs : on ne les renomme pas et on ne les fusionne pas
 # ailleurs, ni ne les supprime (Épargne → ligne Épargne du budget perso ; revenus pro → taux

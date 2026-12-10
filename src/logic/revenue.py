@@ -112,13 +112,20 @@ def compute_ytd_summary(
     business_id: BusinessId,
     year: int,
     with_versement_liberatoire: bool = False,
+    urssaf_paid: float | None = None,
 ) -> dict:
     """Calcule un résumé YTD : CA, charges, cotisations, marge nette.
 
+    Args:
+        urssaf_paid: ce que l'URSSAF a vraiment prélevé pour cette période (voir
+            src/logic/urssaf_paid.py). S'il est donné, il remplace l'estimation dans
+            total_charges et net_margin.
+
     Returns:
         dict avec les clés : ca, expenses, cotisations, versement_liberatoire,
-        total_charges, net_margin, ca_threshold, is_above_threshold,
-        tva_threshold, is_above_tva_threshold.
+        urssaf_estimated (cotisations + versement libératoire estimés), urssaf_paid (ou None),
+        total_charges (le prélevé s'il existe, sinon l'estimation), net_margin, ca_threshold,
+        is_above_threshold, tva_threshold, is_above_tva_threshold.
     """
     yearly = df.filter(pl.col("date").dt.year() == year)
 
@@ -137,7 +144,8 @@ def compute_ytd_summary(
     versement_liberatoire = float(
         (Decimal(str(round(ca_for_urssaf, 2))) * vl_rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     )
-    total_charges = round(cotisations + versement_liberatoire, 2)
+    estimated = round(cotisations + versement_liberatoire, 2)
+    total_charges = round(urssaf_paid, 2) if urssaf_paid is not None else estimated
     threshold = float(CA_THRESHOLDS[business_id])
     tva_threshold = float(TVA_FRANCHISE_THRESHOLDS[business_id])
 
@@ -148,6 +156,8 @@ def compute_ytd_summary(
         "expenses": expenses,
         "cotisations": cotisations,
         "versement_liberatoire": versement_liberatoire,
+        "urssaf_estimated": estimated,
+        "urssaf_paid": urssaf_paid,
         "total_charges": total_charges,
         "net_margin": ca - expenses - total_charges,
         "ca_threshold": threshold,
@@ -157,34 +167,38 @@ def compute_ytd_summary(
     }
 
 
-def monthly_benefice(df: pl.DataFrame, business_id: BusinessId) -> pl.DataFrame:
+def monthly_benefice(
+    df: pl.DataFrame,
+    business_id: BusinessId,
+    urssaf_paid: dict[tuple[int, int], float] | None = None,
+) -> pl.DataFrame:
     """Bénéfice net (CA - dépenses - cotisations URSSAF) mois par mois, sur tout l'historique de df.
 
     Contrairement à compute_ytd_summary (agrégat annuel), isole chaque mois présent dans df
     et lui applique la même formule de bénéfice net que la Vue mensuelle de chaque activité.
 
+    Args:
+        urssaf_paid: {(année, mois): montant vraiment prélevé} (voir urssaf_paid.paid_by_month).
+            Pour ces mois, le prélevé remplace l'URSSAF estimée.
+
     Returns:
-        DataFrame : year (Int32), month_num (Int32), benefice (Float64). Vide si df est vide.
+        DataFrame : year (Int32), month_num (Int32), benefice (Float64). Vide si df est vide
+        et sans prélèvement.
     """
     schema = {"year": pl.Int32, "month_num": pl.Int32, "benefice": pl.Float64}
-    if df.is_empty():
+    paid = urssaf_paid or {}
+    periods: set[tuple[int, int]] = set(paid)
+    if not df.is_empty():
+        periods |= set(zip(df["date"].dt.year().to_list(), df["date"].dt.month().to_list(), strict=True))
+    if not periods:
         return pl.DataFrame(schema=schema)
 
-    periods = (
-        df.select(
-            pl.col("date").dt.year().alias("year"),
-            pl.col("date").dt.month().alias("month_num"),
-        )
-        .unique()
-        .sort(["year", "month_num"])
-    )
-
     rows = []
-    for year, month_num in periods.iter_rows():
+    for year, month_num in sorted(periods):
         month_df = df.filter(
             (pl.col("date").dt.year() == year) & (pl.col("date").dt.month() == month_num)
-        )
-        summary = compute_ytd_summary(month_df, business_id, year)
+        ) if not df.is_empty() else df
+        summary = compute_ytd_summary(month_df, business_id, year, urssaf_paid=paid.get((year, month_num)))
         rows.append({"year": year, "month_num": month_num, "benefice": summary["net_margin"]})
 
     return pl.DataFrame(rows, schema=schema)

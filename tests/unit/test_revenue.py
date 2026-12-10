@@ -54,7 +54,7 @@ class TestComputeYtdSummary:
         summary = compute_ytd_summary(phi_rising_transactions, BusinessId.PHI_RISING, year=2024)
         expected_keys = {
             "ca", "stripe_fees", "ca_for_urssaf", "expenses",
-            "cotisations", "versement_liberatoire",
+            "cotisations", "versement_liberatoire", "urssaf_estimated", "urssaf_paid",
             "total_charges", "net_margin", "ca_threshold", "is_above_threshold",
             "tva_threshold", "is_above_tva_threshold",
         }

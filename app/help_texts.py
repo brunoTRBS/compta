@@ -31,9 +31,8 @@ Puis clique sur **✅ Enregistrer**. Les lignes que tu ne touches pas sont valid
 **Pareil la prochaine fois** : coche-la pour que les prochaines lignes avec le même mot se rangent
 toutes seules (au même endroit, avec la même catégorie).
 
-**⛔ Ne pas compter** : pour une ligne déjà comptée ailleurs, comme l'**URSSAF** que tu paies (elle est
-déjà calculée). Elle reste dans le solde du compte mais sort de tous les budgets. Avec « Pareil la
-prochaine fois », les prochaines sont ignorées toutes seules.
+**⛔ Ne pas compter** : la ligne reste dans le solde du compte mais sort des budgets. Un prélèvement
+**URSSAF** pro devient « URSSAF prélevée » : il remplace l'URSSAF estimée du mois qu'il paie.
 
 **Un virement** : choisis « 🔁 Virement entre mes comptes » : les colonnes **De** et **Vers** apparaissent,
 vérifie l'autre compte.
@@ -197,7 +196,8 @@ relevé BoursoBank, **À classer** crée l'écriture côté pro pour toi.
 **Le bilan du mois de l'activité.**
 
 - **CA brut** : le chiffre d'affaires encaissé.
-- **URSSAF** : les cotisations estimées, au taux de chaque catégorie de revenu.
+- **URSSAF** : **estimée** au taux de chaque catégorie de revenu, dès qu'un client paie. Quand
+  l'URSSAF prélève (le mois suivant), le montant **prélevé** remplace l'estimation.
 - **Dépenses** : les charges du mois.
 - **Bénéfices** : CA − URSSAF − dépenses.
 

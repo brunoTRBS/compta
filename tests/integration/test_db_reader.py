@@ -69,6 +69,25 @@ class TestReadTransactions:
             assert db_reader.read_transactions()["id"].to_list() == [_TX_ROW["id"]]
             assert db_reader.read_transactions(include_transfers=True).shape[0] == 2
 
+    def test_urssaf_payments_are_hidden_from_budgets_but_kept_for_balances(self):
+        paid = {**_TX_ROW, "id": "paid", "category": "URSSAF prélevée", "urssaf_month": "2026-10-01"}
+        client = _chain_mock([_TX_ROW, paid])
+        with patch("src.services.db_reader.get_supabase", return_value=client):
+            from src.services import db_reader
+            assert db_reader.read_transactions()["id"].to_list() == [_TX_ROW["id"]]
+            everything = db_reader.read_transactions(include_transfers=True)
+            assert everything.shape[0] == 2
+            assert everything.filter(everything["id"] == "paid")["urssaf_month"].to_list()[0].month == 10
+
+    def test_read_urssaf_payments_selects_the_category(self):
+        paid = {**_TX_ROW, "id": "paid", "category": "URSSAF prélevée"}
+        client = _chain_mock([paid])
+        with patch("src.services.db_reader.get_supabase", return_value=client):
+            from src.services import db_reader
+            assert db_reader.read_urssaf_payments(business_id="phi_rising")["id"].to_list() == ["paid"]
+            client.eq.assert_any_call("category", "URSSAF prélevée")
+            client.eq.assert_any_call("business_id", "phi_rising")
+
     def test_no_business_filter_reads_every_activity(self):
         client = _chain_mock([_TX_ROW])
         with patch("src.services.db_reader.get_supabase", return_value=client):
