@@ -145,9 +145,11 @@ Une couleur fixe par groupe, la même partout.
 **Le budget du foyer** : le compte commun (Crédit Mutuel), avec ce que Bruno et toi y mettez et ce
 qui en sort. Il se remplit tout seul depuis le relevé du commun.
 
-- **Résumé** : rentrées, dépenses communes, perso et épargne de Bruno, différence, solde réel.
-- **Qui met quoi** / **Qui a payé** : les rentrées par origine, les dépenses par carte.
-- **Opérations du mois** : pour corriger une ligne.
+- **La phrase et les 4 barres** : mis sur le compte, dépenses communes, argent de Bruno pour lui, reste
+  du mois ; puis le solde réel du compte.
+- **Qui a mis combien** / **Qui a payé** : les rentrées par origine, les dépenses par carte.
+- **Ce que chacun dépense pour soi** : toi sur tes comptes perso, Bruno sur le commun seulement.
+- **Corriger les opérations du mois** (replié, en bas) : pour corriger une ligne.
 
 Le **salaire de Bruno** reçu en fin de mois (le 28 octobre, par exemple) paie le mois suivant : il
 compte donc dans le budget de novembre, pas d'octobre. Il y est rangé tout seul ; sa date et le

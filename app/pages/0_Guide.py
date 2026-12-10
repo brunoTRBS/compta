@@ -205,16 +205,17 @@ with tab_pages:
         "🏠 Budget du foyer",
         "Suivre le compte commun : ce que vous y mettez, ce qui en sort, qui paie quoi.",
         [
-            "**Résumé** : rentrées, dépenses communes, perso et épargne de Bruno, différence, solde réel",
-            "**Qui met quoi** (par origine) et **Qui a payé** (par carte, prélèvements)",
-            "**Où part l'argent du foyer** et l'évolution sur l'année",
-            "**Opérations du mois** (corrigeables) et **Opérations hors du mois**",
+            "2 onglets : **Ce mois-ci** et **Cette année et évolution**",
+            "une phrase et 4 barres : mis sur le compte, dépenses communes, argent de Bruno pour lui, reste du mois ; puis le solde réel",
+            "**Qui a mis combien** et **Qui a payé les dépenses communes** (par carte, prélèvements)",
+            "**Ce que chacun dépense pour soi** : toi (tous tes comptes perso) et Bruno (seulement le compte commun)",
+            "**Où part l'argent du foyer**, puis les opérations mises à part et **Corriger les opérations du mois** (repliés)",
         ],
         [
-            "corrige un libellé ou une catégorie dans **Opérations du mois**",
+            "corrige un libellé ou une catégorie dans **Corriger les opérations du mois**, en bas de Ce mois-ci",
             "coche **Ne pas compter dans le mois** pour sortir un gros montant ponctuel du budget courant",
         ],
-        "Le relevé du commun contient le salaire de Bruno (2 614 €), ton virement de 950 €, le prêt (829 €) : « Qui met quoi » te montre 73 % Bruno, 27 % toi.",
+        "Le relevé du commun contient le salaire de Bruno (2 614 €), ton virement de 950 €, le prêt (829 €) : « Qui a mis combien » te montre 73 % Bruno, 27 % toi.",
     )
     _page(
         "💼 Phi Rising / 📸 Booth in Lyon — les activités",
@@ -436,7 +437,7 @@ with tab_scenarios:
         [
             "**Ne supprime pas** la ligne : elle a vraiment bougé le solde du compte.",
             "Dans **À classer**, passe **Ça compte pour** sur **🔁 Virement entre mes comptes** et vérifie l'autre compte dans les colonnes **De** et **Vers** qui apparaissent.",
-            "Variante : coche **Ne pas compter dans le mois** (Budget du foyer → Opérations du mois).",
+            "Variante : coche **Ne pas compter dans le mois** (Budget du foyer → Corriger les opérations du mois).",
         ],
         "L'argent sorti est compensé : aucun budget n'est touché, et le **contrôle des comptes** reste ✅.",
     )
@@ -447,7 +448,7 @@ with tab_scenarios:
         "2 107 € arrivent sur le commun pour le mariage, et 1 230 € de caution : ça n'arrivera pas tous les mois.",
         [
             "À partir de **1 000 €**, l'app coche déjà **Ne pas compter dans le mois** pour toi.",
-            "Sous ce seuil : **Budget du foyer → Opérations du mois**, coche **Ne pas compter dans le mois**, puis **Enregistrer les corrections**.",
+            "Sous ce seuil : **Budget du foyer → Corriger les opérations du mois**, coche **Ne pas compter dans le mois**, puis **Enregistrer les corrections**.",
         ],
         "La ligne n'entre plus dans le résumé du mois ni dans les graphiques, mais elle reste dans le **solde réel**. Elle est listée dans « Opérations hors du mois ».",
     )
